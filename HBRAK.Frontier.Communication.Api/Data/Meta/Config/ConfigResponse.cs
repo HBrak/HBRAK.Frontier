@@ -1,9 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Text.Json.Serialization;
-using System.Threading.Tasks;
+﻿using System.Text.Json.Serialization;
 
 namespace HBRAK.Frontier.Communication.Api.Data.Meta.Config;
 
@@ -18,8 +13,11 @@ public class ConfigResponse
     [JsonPropertyName("blockExplorerUrl")]
     public string BlockExplorerUrl { get; set; } = string.Empty;
 
-    [JsonPropertyName("chainId")]
-    public int ChainId { get; set; }
+    [JsonPropertyName("network")]
+    public string Network { get; set; } = string.Empty;
+
+    [JsonPropertyName("worldPackageId")]
+    public string WorldPackageId { get; set; } = string.Empty;
 
     [JsonPropertyName("contracts")]
     public ConfigContracts Contracts { get; set; } = new();

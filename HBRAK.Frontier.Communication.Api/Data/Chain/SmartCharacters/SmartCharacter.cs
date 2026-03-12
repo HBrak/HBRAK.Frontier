@@ -1,10 +1,5 @@
-﻿using HBRAK.Frontier.Communication.Api.Data.Chain.SmartAssemblies;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
+using HBRAK.Frontier.Communication.Api.Data.Chain.SmartAssemblies;
 using System.Text.Json.Serialization;
-using System.Threading.Tasks;
 
 namespace HBRAK.Frontier.Communication.Api.Data.Chain.SmartCharacters;
 
@@ -13,11 +8,8 @@ public class SmartCharacter
     [JsonPropertyName("address")]
     public string Address { get; set; } = string.Empty;
 
-    [JsonPropertyName("eveBalanceInWei")]
-    public string EveBalanceInWei { get; set; } = string.Empty;
-
-    [JsonPropertyName("gasBalanceInWei")]
-    public string GasBalanceInWei { get; set; } = string.Empty;
+    [JsonPropertyName("suiAddress")]
+    public string SuiAddress { get; set; } = string.Empty;
 
     [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;

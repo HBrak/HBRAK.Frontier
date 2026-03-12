@@ -1,43 +1,32 @@
-﻿using Nethereum.Hex.HexTypes;
-using Nethereum.RPC.Eth.DTOs;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using HBRAK.Frontier.Communication.Chain.Data;
 
 namespace HBRAK.Frontier.Communication.Chain.Service;
 
 public interface IChainService
 {
-    Task<T?> CallFunctionAsync<T>(
-        string contractAddress,
-        string abiJson,
-        string functionName,
-        string? fromAddress = null,
-        object[]? args = null,
-        string blockTag = "latest",
-        CancellationToken ct = default
-     );
+    // Node
+    Task<string?> GetNodeInfoAsync(CancellationToken ct = default);
+    Task<ulong?> GetLatestCheckpointAsync(CancellationToken ct = default);
 
-    // Node / chain
-    Task<string?> GetClientVersionAsync(CancellationToken ct = default);
-    Task<long?> GetChainIdAsync(CancellationToken ct = default);
-    Task<ulong?> GetBlockNumberAsync(CancellationToken ct = default);
+    // Objects
+    Task<SuiObject?> GetObjectAsync(string objectId, CancellationToken ct = default);
+    Task<IReadOnlyList<SuiObject>> GetOwnedObjectsAsync(string address, string? structType = null, CancellationToken ct = default);
+
+    // Move view calls (read-only)
+    Task<T?> CallMoveViewAsync<T>(string packageId, string module, string function,
+        string[]? typeArgs = null, object[]? args = null, CancellationToken ct = default);
+
+    // Events
+    Task<IReadOnlyList<SuiEvent>> QueryEventsAsync(string moveEventType,
+        ulong? fromCheckpoint = null, int limit = 50, CancellationToken ct = default);
 
     // Accounts
-    Task<string?> GetBalanceHexAsync(string address, string blockTag = "latest", CancellationToken ct = default);
-    Task<decimal?> GetBalanceEthAsync(string address, string blockTag = "latest", CancellationToken ct = default);
-    Task<ulong?> GetTransactionCountAsync(string address, string blockTag = "latest", CancellationToken ct = default);
+    Task<ulong?> GetSuiBalanceAsync(string address, CancellationToken ct = default);
 
-    // Read-only call
-    Task<string?> CallAsync(object callInput, string blockTag = "latest", CancellationToken ct = default);
+    // Transactions (read)
+    Task<SuiTransactionResult?> GetTransactionAsync(string digest, CancellationToken ct = default);
 
-    // Gas
-    Task<string?> EstimateGasHexAsync(object txObject, CancellationToken ct = default);
-    Task<ulong?> EstimateGasAsync(object txObject, CancellationToken ct = default);
-
-    // Transactions
-    Task<string?> SendRawTransactionAsync(string signedTxHex, CancellationToken ct = default);
-    Task<TransactionReceipt?> GetTransactionReceiptAsync(string txHash, CancellationToken ct = default);
+    // Transactions (write)
+    Task<string?> ExecuteTransactionAsync(string txBytesBase64, string[] signatures, CancellationToken ct = default);
+    Task<SuiDryRunResult?> DryRunTransactionAsync(string txBytesBase64, CancellationToken ct = default);
 }

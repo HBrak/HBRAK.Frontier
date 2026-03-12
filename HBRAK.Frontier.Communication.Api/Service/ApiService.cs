@@ -1,7 +1,6 @@
 ﻿using HBRAK.Frontier.Authorization.Api.Data;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using System.Runtime.InteropServices.Marshalling;
 using Microsoft.Extensions.Options;
 using HBRAK.Frontier.Communication.Api.Data.Chain.SmartCharacters;
 using HBRAK.Frontier.Communication.Api.Data;
@@ -15,8 +14,6 @@ using HBRAK.Frontier.Communication.Api.Data.Meta.Health;
 using HBRAK.Frontier.Communication.Api.Data.Game.Fuels;
 using HBRAK.Frontier.Communication.Api.Data.Game.Type;
 using HBRAK.Frontier.Communication.Api.Data.Chain.SmartAssemblies;
-using HBRAK.Frontier.Communication.Api.Data.Meta.AbisConfig;
-
 namespace HBRAK.Frontier.Communication.Api.Service;
 
 public class ApiService : IApiService
@@ -122,11 +119,6 @@ public class ApiService : IApiService
 
         return listItems;
 
-    }
-
-    public async Task<AbisConfigResponse?> GetAbisConfigAsync()
-    {
-        return await GetFromApiAsync<AbisConfigResponse?>(_options.Value.EndpointAbisConfig);
     }
 
     public async Task<List<ConfigResponse>?> GetConfigAsync()

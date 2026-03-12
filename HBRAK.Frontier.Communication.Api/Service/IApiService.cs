@@ -1,4 +1,4 @@
-﻿using HBRAK.Frontier.Communication.Api.Data.Chain;
+using HBRAK.Frontier.Communication.Api.Data.Chain;
 using HBRAK.Frontier.Authorization.Api.Data;
 using HBRAK.Frontier.Communication.Api.Data.Chain.SmartCharacters;
 using HBRAK.Frontier.Communication.Api.Data.Game.Tribes;
@@ -11,7 +11,6 @@ using HBRAK.Frontier.Communication.Api.Data.Meta.Health;
 using HBRAK.Frontier.Communication.Api.Data.Game.Fuels;
 using HBRAK.Frontier.Communication.Api.Data.Game.Type;
 using HBRAK.Frontier.Communication.Api.Data.Chain.SmartAssemblies;
-using HBRAK.Frontier.Communication.Api.Data.Meta.AbisConfig;
 
 namespace HBRAK.Frontier.Communication.Api.Service;
 
@@ -21,8 +20,7 @@ public interface IApiService
     public Task<T?> GetFromApiAsync<T>(string apiPath, ApiToken? accessToken = null) where T : class?;
 
     //meta
-    public Task<AbisConfigResponse?> GetAbisConfigAsync();
-    public Task<List<ConfigResponse>?> GetConfigAsync(); // yeah i dont know.. it just sends in array..
+    public Task<List<ConfigResponse>?> GetConfigAsync();
     public Task<HealthResponse?> GetHealthAsync();
 
     //chain
@@ -43,5 +41,4 @@ public interface IApiService
     public Task<Tribe?> GetTribeIdAsync(string id);
     public Task<List<TypeDetails>> GetTypesAsync(int? limit = null);
     public Task<TypeDetails?> GetTypeIdAsync(string id);
-
 }

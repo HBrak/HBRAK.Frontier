@@ -1,4 +1,4 @@
-﻿using HBRAK.Frontier.Authorization.Api.Data;
+using HBRAK.Frontier.Authorization.Api.Data;
 using HBRAK.Frontier.Authorization.Api.Service;
 using HBRAK.Frontier.Authorization.Service;
 using HBRAK.Frontier.CLI;
@@ -7,10 +7,12 @@ using HBRAK.Frontier.Communication.Api.Data.Chain.SmartAssemblies;
 using HBRAK.Frontier.Communication.Api.Data.Info;
 using HBRAK.Frontier.Communication.Api.Service;
 using HBRAK.Frontier.Communication.Chain.Service;
-using HBRAK.Frontier.Communication.Chain.Tools;
+using HBRAK.Frontier.Communication.Chain.Sui.Extensions;
+using HBRAK.Frontier.Communication.Chain.Sui.Options;
 using HBRAK.Frontier.Database.Indexer.Raw;
 using HBRAK.Frontier.Database.Indexer.Raw.Context;
-using HBRAK.Frontier.Database.Indexer.Raw.Evm.Indexer;
+using HBRAK.Frontier.Database.Indexer.Raw.Sui.Indexer;
+using HBRAK.Frontier.Database.Indexer.Raw.Sui.Options;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -18,7 +20,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using System.IO;
 
 namespace HBRAK.Frontier.Cli;
 
@@ -35,79 +36,66 @@ internal static class Program
             builder.Configuration.GetSection("Api"));
         builder.Services.Configure<AuthorizationServiceOptions>(
             builder.Configuration.GetSection("Authorization"));
-        builder.Services.Configure<ChainServiceOptions>(
-            builder.Configuration.GetSection("Chain"));
+
+        // Sui chain services (IChainService + IChainContracts)
+        builder.Services.AddSuiChainServices(builder.Configuration);
+
+        // Sui indexer options
+        builder.Services.Configure<SuiRawIndexerOptions>(
+            builder.Configuration.GetSection("Indexer"));
 
         builder.Logging.ClearProviders();
         builder.Logging.AddConfiguration(builder.Configuration.GetSection("Logging"));
         builder.Logging.AddConsole();
         builder.Logging.AddDebug();
 
-        
-
-        //yeah yeah
-        EvmRawIndexerOptions uglyopt = new();
+        var indexerOpts = builder.Configuration.GetSection("Indexer").Get<SuiRawIndexerOptions>() ?? new();
 
         builder.Services.AddDbContextPool<FrontierRawDb>(o =>
-                o.UseSqlite($"Data Source={Environment.ExpandEnvironmentVariables(uglyopt.SqlitePath)}"));
+                o.UseSqlite($"Data Source={Environment.ExpandEnvironmentVariables(indexerOpts.SqlitePath)}"));
 
-        builder.Services.AddSingleton<IChainService, EvmChainService>();
         builder.Services.AddSingleton<IAuthorizationService, AuthorizationService>();
         builder.Services.AddSingleton<ITokenStore, WindowsDpapiTokenStore>();
         builder.Services.AddSingleton<IApiService, ApiService>();
-        builder.Services.AddSingleton<IChainContracts, EvmChainContractsService>();
 
-        builder.Services.AddSingleton<IRawIndexer, EvmRawIndexer>();
+        builder.Services.AddSingleton<IRawIndexer, SuiRawIndexer>();
         builder.Services.AddHostedService<RawIngestHostedService>();
 
-
-
         var host = builder.Build();
-
 
         await using (var scope = host.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<FrontierRawDb>();
 
-            // 1) Ensure directory exists (SQLite won’t create nested folders)
+            // Ensure directory exists (SQLite won't create nested folders)
             var cs = db.Database.GetDbConnection().ConnectionString;
             var dataSource = new SqliteConnectionStringBuilder(cs).DataSource;
             var dir = Path.GetDirectoryName(Path.GetFullPath(dataSource));
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir!);
 
-            // 2) Create database file + tables from CURRENT MODEL (no migrations)
-            //    Use the relational creator for a stronger "create everything" behavior.
+            // Create database file + tables from current model (no migrations)
             var creator = db.GetService<Microsoft.EntityFrameworkCore.Storage.IRelationalDatabaseCreator>();
 
-            // Create database file if missing
             if (!await creator.ExistsAsync())
                 await creator.CreateAsync();
 
-            // Create tables if missing
             if (!await creator.HasTablesAsync())
                 await creator.CreateTablesAsync();
-            
 
-
-            // 3) (Optional) sanity log
             await LogTablesAsync(db);
         }
 
         await host.RunAsync();
-
-
 
         var auth = host.Services.GetRequiredService<IAuthorizationService>();
         var chain = host.Services.GetRequiredService<IChainService>();
         var contracts = host.Services.GetRequiredService<IChainContracts>();
         var api = host.Services.GetRequiredService<IApiService>();
 
-
-
         return;
 
         var bridge = new VaultSignIn();
-        var signed = await bridge.RunAsync(expectedChainId: 695569, ct: new());
+        var signed = await bridge.RunAsync(expectedNetwork: "mainnet", ct: new());
         var address = signed?.Address ?? null;
 
         if (string.IsNullOrWhiteSpace(address))
@@ -133,15 +121,6 @@ internal static class Program
         }
 
         return;
-    }
-
-    static string DefaultSqlitePath()
-    {
-        var dataDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "HBRAK.Frontier", "Db");
-        Directory.CreateDirectory(dataDir);
-        return Path.Combine(dataDir, "frontier_raw.db");
     }
 
     static async Task LogTablesAsync(DbContext db)
@@ -173,7 +152,7 @@ internal static class Program
 
         Console.WriteLine($"-- {smartAssemblies?.Where(a => a.Type == SmartAssemblyType.SmartStorageUnit.ToString()).Count()} SmartStorageUnit");
         Console.WriteLine($"-- {smartAssemblies?.Where(a => a.Type == SmartAssemblyType.SmartGate.ToString()).Count()} SmartGate");
-        Console.WriteLine($"-- {smartAssemblies?.Where(a => a.Type == SmartAssemblyType.SmartTurret.ToString()).Count()} SmarSmartTurrettGate");
+        Console.WriteLine($"-- {smartAssemblies?.Where(a => a.Type == SmartAssemblyType.SmartTurret.ToString()).Count()} SmartTurret");
         Console.WriteLine($"-- {smartAssemblies?.Where(a => a.Type == SmartAssemblyType.Manufacturing.ToString()).Count()} Manufacturing");
         Console.WriteLine($"-- {smartAssemblies?.Where(a => a.Type == SmartAssemblyType.Refinery.ToString()).Count()} Refinery");
         Console.WriteLine($"-- {smartAssemblies?.Where(a => a.Type == SmartAssemblyType.NetworkNode.ToString()).Count()} NetworkNode");
@@ -225,11 +204,17 @@ internal static class Program
     {
         Console.WriteLine("=== Testing Chain ===");
 
+        // Node info
+        var nodeInfo = await chain.GetNodeInfoAsync();
+        Console.WriteLine($"Node info: {nodeInfo}");
+
+        var checkpoint = await chain.GetLatestCheckpointAsync();
+        Console.WriteLine($"Latest checkpoint: {checkpoint}");
+
         Console.WriteLine("Getting smart characters");
         var chars = await api.GetSmartCharactersAsync();
         var hoelbrakRef = chars.FirstOrDefault(c => c.Name == "Hoelbrak");
         var hoelbrak = await api.GetSmartCharacterAdressAsync(hoelbrakRef?.Address ?? string.Empty);
-
 
         Console.WriteLine("Getting all smart gate references");
         var gatesRef = await api.GetSmartAssembliesAsync(SmartAssemblyType.SmartGate);
@@ -243,36 +228,38 @@ internal static class Program
             gates.Add(gate);
         }
 
-        var userId = HexStringExtensions.ToBigInt(hoelbrak!.Id);
-        if (userId is null)
+        if (hoelbrak is null)
         {
-            Console.WriteLine($"Error in config. {hoelbrak.Name} (userId is null)");
+            Console.WriteLine("Could not find Hoelbrak character");
+            return;
         }
-
 
         foreach (var gate in gates)
         {
-            if (userId is null) break;
-
-            var from = HexStringExtensions.ToBigInt(gate.Id)!;
             SmartAssemblyGate? toGate = gates.FirstOrDefault(g => g.Gate.DestinationId == gate.Id);
-            var to = HexStringExtensions.ToBigInt(toGate?.Id);
 
-            if (to is null | toGate is null)
+            if (toGate is null)
             {
                 Console.WriteLine($"Error: *Gate {gate.Id}, in: '{gate.SolarSystem.Name}' has no destination set*");
                 continue;
             }
 
-            bool isOnline = await contracts.SystemViewAsync<bool>("SmartGateSystem", "areGatesOnline", [from, to!]);
+            // Use gate object IDs directly (Sui object IDs are strings)
+            bool isOnline = await contracts.MoveViewAsync<bool>(
+                "SmartGateSystem", "areGatesOnline",
+                args: [gate.Id, toGate.Id]) ?? false;
+
             if (!isOnline)
             {
-                Console.WriteLine($"Gate {gate.Id}, From:'{gate.SolarSystem.Name}', To:'{toGate!.SolarSystem.Name}' is {(isOnline ? "ONLINE" : "OFFLINE")}");
+                Console.WriteLine($"Gate {gate.Id}, From:'{gate.SolarSystem.Name}', To:'{toGate.SolarSystem.Name}' is OFFLINE");
                 continue;
             }
 
-            bool canJump = await contracts.SystemViewAsync<bool>("SmartGateSystem", "canJump", [userId, from, to!]);
-            Console.WriteLine($"Character: '{hoelbrak.Name}' {(canJump ? "CAN" : "CAN NOT")} jump from Gate '{gate.SolarSystem.Name}' to''{toGate!.SolarSystem.Name}'");
+            bool canJump = await contracts.MoveViewAsync<bool>(
+                "SmartGateSystem", "canJump",
+                args: [hoelbrak.Id, gate.Id, toGate.Id]) ?? false;
+
+            Console.WriteLine($"Character: '{hoelbrak.Name}' {(canJump ? "CAN" : "CAN NOT")} jump from Gate '{gate.SolarSystem.Name}' to '{toGate.SolarSystem.Name}'");
         }
     }
 
@@ -283,7 +270,7 @@ internal static class Program
         List<SmartAssemblyStorageUnit> storages = [];
 
         Console.WriteLine($"Fetching specific types (Name = {name}) in storages");
-        var types = await api.GetTypesAsync(100); // adjust if you need more than 100
+        var types = await api.GetTypesAsync(100);
         var idSet = types
             .Where(t => t.Name.Contains(name, StringComparison.OrdinalIgnoreCase))
             .Select(t => t.Id)
@@ -295,7 +282,6 @@ internal static class Program
         Console.WriteLine("Fetching all storage refs");
         var storageRefs = await api.GetSmartAssembliesAsync(SmartAssemblyType.SmartStorageUnit);
 
-        // 1) De-duplicate refs by Id to avoid fetching the same storage multiple times
         var distinctRefs = storageRefs
             .DistinctBy(r => r.Id)
             .ToList();
@@ -311,13 +297,10 @@ internal static class Program
         }
         Console.WriteLine();
 
-        // 2) De-duplicate storages by Id (belt & suspenders)
         storages = storages
             .DistinctBy(s => s.Id)
             .ToList();
 
-        // 3) Filter to storages that have at least one matching type,
-        //    and compute per-type totals to avoid duplicate prints
         var storagesWithType = storages
             .Select(s => new
             {
@@ -334,13 +317,11 @@ internal static class Program
                     .ToList()
             })
             .Where(x => x.PerType.Count > 0)
-            // Optional: sort storages by total qty of matching items
             .OrderByDescending(x => x.PerType.Sum(t => t.Qty))
             .ToList();
 
         Console.WriteLine($"{storagesWithType.Count} storages found with {name}");
 
-        // 4) Print once per storage per type (no duplicates)
         foreach (var x in storagesWithType)
         {
             var owner = x.Storage.Owner?.Name ?? "<unknown>";
@@ -384,10 +365,10 @@ internal static class Program
             Console.WriteLine($"Token for {token.EveSub} (expires at {token.ExpiresAt})");
         }
 
-        // Use the first token for endpoints that require auth (e.g., jumps)
         ApiToken? accessToken = auth.Tokens.FirstOrDefault();
         accessToken = await auth.RefreshAsync(accessToken!);
     }
+
     public static async Task TestApi(ApiToken? accessToken, IApiService api)
     {
         // Config/health endpoints
@@ -404,7 +385,7 @@ internal static class Program
             "Smart Characters",
             () => api.GetSmartCharactersAsync(100),
             adress => api.GetSmartCharacterAdressAsync(adress),
-            c => $"{c?.Name ?? "(no name)"} ({c?.Id})");
+            c => $"{c?.Name ?? "(no name)"} ({c?.Id}) sui={c?.SuiAddress}");
 
         // --------- Game endpoints ---------
         await RunListTestFuel(
@@ -450,13 +431,10 @@ internal static class Program
     {
         Console.WriteLine("=== Config/Health ===");
 
-        var abis = await api.GetAbisConfigAsync();
-        Console.WriteLine($"ABIs: {abis is not null}");
-
         var config = await api.GetConfigAsync();
         foreach (var c in config ?? [])
         {
-            Console.WriteLine($"Config name={c.Name}, chain={c.ChainId}");
+            Console.WriteLine($"Config name={c.Name}, network={c.Network}, pkg={c.WorldPackageId}");
         }
 
         var health = await api.GetHealthAsync();
@@ -541,7 +519,6 @@ internal static class Program
     {
         Console.WriteLine("=== Smart Assemblies ===");
 
-        // 1) Get a larger list so we likely have at least one of each type
         var list = await WithLoadingDots(() => api.GetSmartAssembliesAsync(null, limit));
 
         if (list is null || list.Count == 0)
@@ -551,13 +528,11 @@ internal static class Program
             return;
         }
 
-        // 2) Group by Type (works if Type is enum or string)
         var groups = list
             .GroupBy(sa => sa?.Type?.ToString() ?? "Unknown")
             .OrderBy(g => g.Key)
             .ToList();
 
-        // 3) Pick one random from each group
         var picks = new List<SmartAssemblyReference>();
         foreach (var g in groups)
         {
@@ -567,10 +542,8 @@ internal static class Program
             picks.Add(pick);
         }
 
-        // 4) Fetch details for each pick and print a summary line
         foreach (var pick in picks)
         {
-            // Safeguard: get Id property as string
             var id = pick.Id?.ToString();
             if (string.IsNullOrWhiteSpace(id))
             {
@@ -588,18 +561,10 @@ internal static class Program
                 Console.WriteLine($"[Error] Fetching assembly {id} ({pick.Type}): {ex.Message}");
             }
 
-            // Compose a friendly line regardless of concrete runtime type
             var typeText = full?.Type.ToString() ?? pick.Type?.ToString() ?? "Unknown";
             string name = full?.Name ?? pick.Name;
-            if (string.IsNullOrEmpty(name))
-            {
-                name = "(unnamed)";
-            }
+            if (string.IsNullOrEmpty(name)) name = "(unnamed)";
             string sys = full?.SolarSystem?.Name ?? pick.SolarSystem?.Name ?? string.Empty;
-            if (string.IsNullOrEmpty(name))
-            {
-                name = "(no system)";
-            }
             Console.WriteLine($"• {typeText,-18} {name}  —  {sys}  (id {id})");
         }
 
@@ -638,7 +603,7 @@ internal static class Program
             {
                 dots = (dots % 10) + 1;
                 var text = $"{message}{new string('.', dots)}";
-                Console.Write($"\r{text}   "); // overwrite line
+                Console.Write($"\r{text}   ");
                 await Task.Delay(500, token).ContinueWith(_ => { });
             }
         }, token);
@@ -651,10 +616,7 @@ internal static class Program
         finally
         {
             cts.Cancel();
-            // clear the line
             Console.Write("\r" + new string(' ', Console.WindowWidth - 1) + "\r");
         }
     }
-
 }
-
