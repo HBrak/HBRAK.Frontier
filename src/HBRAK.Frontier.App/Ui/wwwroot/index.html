@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Frontier</title>
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="status">
+      <span id="dot" class="dot"></span>
+      <span id="statusText">Starting</span>
+    </div>
+    <div class="controls">
+      <button id="auto" class="switch" role="switch" aria-checked="false"><span class="knob"></span><span id="autoLabel">Auto mode off</span></button>
+      <button id="takeover" hidden>Take over</button>
+      <button id="park">Park and stop</button>
+      <button id="stop" class="danger">Stop</button>
+    </div>
+  </div>
+  <dl id="ship" class="ship"></dl>
+</header>
+
+<main>
+  <section id="connect" class="card callout" hidden>
+    <p id="connectText"></p>
+    <button id="connectBtn" class="primary" hidden></button>
+  </section>
+
+  <section id="safety" class="card callout bad" role="alert" hidden><p id="safetyText"></p></section>
+
+  <section id="question" class="card callout" hidden>
+    <h2>Your choice</h2>
+    <p id="questionText"></p>
+    <div id="questionButtons" class="row"></div>
+  </section>
+
+  <section id="notice" class="card callout" hidden><h2>Waiting for you</h2><p id="noticeText"></p></section>
+
+  <section class="card" aria-labelledby="nowH">
+    <div class="head"><h2 id="nowH">Now</h2><button id="skip" class="quiet" hidden>Skip this job</button></div>
+    <div id="nowEmpty" class="empty"></div>
+    <details id="now" hidden>
+      <summary>
+        <span class="title" id="nowTitle"></span>
+        <span class="sub" id="nowSub"></span>
+        <span class="meter" id="nowMeter" hidden><span></span></span>
+      </summary>
+      <ol id="steps" class="steps"></ol>
+    </details>
+    <ul id="alongside" class="plain"></ul>
+  </section>
+
+  <section class="card" aria-labelledby="nextH">
+    <div class="head"><h2 id="nextH">Next</h2><button id="runQueue" class="primary" hidden>Run queue</button></div>
+    <ol id="queue" class="plain queue"></ol>
+    <p id="nextEmpty" class="empty"></p>
+    <div id="autoNextBox" hidden>
+      <h3 id="autoNextH">Then, in auto mode</h3>
+      <ul id="autoNext" class="plain"></ul>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="addH">
+    <h2 id="addH">Add a job</h2>
+    <form id="add" autocomplete="off">
+      <label>Job
+        <select id="kind">
+          <option value="get">Get a material or item</option>
+          <option value="search">Search for an ore</option>
+          <option value="go">Fly to a place</option>
+          <option value="home">Return to base</option>
+          <option value="rest">Park and switch off</option>
+        </select>
+      </label>
+      <label id="itemL">What
+        <input id="item" list="items" placeholder="Iron" spellcheck="false">
+        <datalist id="items"></datalist>
+      </label>
+      <label id="amountL"><span>How much <span id="unit"></span></span>
+        <input id="amount" type="number" min="1" step="any" inputmode="decimal" placeholder="5000">
+      </label>
+      <label id="placeL" hidden>Where <select id="place"></select></label>
+      <button class="primary">Add to queue</button>
+    </form>
+    <p id="addMsg" role="status" class="sub"></p>
+  </section>
+
+  <section class="card" id="tierCard" hidden>
+    <details>
+      <summary><span class="title" id="tierTitle"></span><span class="sub" id="tierSub"></span></summary>
+      <ul id="checks" class="steps"></ul>
+      <div id="goalsBox" hidden><h3>Keeps in stock</h3><ul id="goals" class="plain"></ul></div>
+    </details>
+  </section>
+
+  <section class="card" aria-labelledby="logH">
+    <h2 id="logH">Messages</h2>
+    <ol id="log" class="log"></ol>
+  </section>
+</main>
+</body>
+</html>

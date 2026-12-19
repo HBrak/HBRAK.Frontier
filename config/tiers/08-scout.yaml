@@ -1,0 +1,29 @@
+# Tier 8: hop from cluster to cluster; find the ores for the Assembler and a place for the base.
+# Fit "scout": a second Cast Torch (live: 7 million km lands within 10 m instead of 65,000 km; 381 million km at 100 %) and a repair unit for the hull.
+# A Leap links two Boosters, an engine two Thrusters and the Handling Room two lasers: more of them do nothing.
+version: 1
+id: scout
+title: Scout the system
+enter: []
+stock: []
+blueprints:
+  ship:
+    modules:
+      - { item: Cast Torch, count: 2, online: true }
+      - { item: { name: Section Repair Unit (SRU), type_id: 95316 }, count: 1, online: true }
+errands:
+  - name: scout
+    optional: false
+    done_when:
+      - { check: source_known, any_of: [Bloom, Noble] }
+      - { check: source_known, any_of: [Inkstone, Fieldstone, Peridotite] }
+      - { check: quiet_site }
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: module_fitted, item: Cast Torch, count: 2 }
+  - { check: source_known, any_of: [Bloom, Noble] }
+  - { check: source_known, any_of: [Inkstone, Fieldstone, Peridotite] }
+  - { check: quiet_site }
+keep:
+  - { check: module_fitted, item: Cast Torch, role: any }
+help: Print and fit the scout modules, then find a metal rock, a plate rock and a place without aggressive players for the base.

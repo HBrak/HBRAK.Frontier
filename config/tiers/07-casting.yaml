@@ -1,0 +1,21 @@
+# Tier 7: casting. Torchlighter and Cast Torch (4 kg C-Salt), Inoculation for the crew.
+version: 1
+id: casting
+title: Casting
+enter: []
+stock:
+  - { id: inoculation, item: Homeostatic Inoculation, measure: cargo, minimum: 1, target: 2, priority: 60 }
+blueprints:
+  ship:
+    modules:
+      - { item: Torchlighter, count: 1, online: true }
+      - { item: Cast Torch, count: 1, online: true }
+errands:
+  - { name: loot_container, optional: true, done_when: [ { check: module_fitted, item: Cast Torch } ] }
+  - { name: cut_debris, pieces: 10, optional: true, done_when: [ { check: module_fitted, item: Torchlighter } ] }
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: can_cast }
+keep:
+  - { check: module_fitted, item: Torchlighter, role: any }
+help: Cast Torches need C-Salt; get them by hand and put them into the hold.

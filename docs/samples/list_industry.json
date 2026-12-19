@@ -1,0 +1,16 @@
+{
+ "modules": [
+  {
+   "job": null,
+   "module_id": 1000000480254,
+   "name": "Emergency Processor",
+   "online": false
+  },
+  {
+   "job": null,
+   "module_id": 1000000480255,
+   "name": "Emergency Printer",
+   "online": false
+  }
+ ]
+}

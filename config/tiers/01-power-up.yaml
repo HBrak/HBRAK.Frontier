@@ -1,0 +1,23 @@
+# Tier 1: bring the starter ship to life. Main power, then the rest follows by itself within seconds; the lens loads.
+version: 1
+id: power-up
+title: Power up the starter ship
+enter: []
+stock: []
+blueprints:
+  ship:
+    modules:
+      - { item: Emergency Generator, count: 1, online: true }
+      - { item: Emergency Processor, count: 1, online: true }
+      - { item: Emergency Printer, count: 1, online: true }
+      - { item: Cutting Laser, count: 1, online: true, charge: any }
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: powered }
+  - { check: facility, item: Emergency Processor }
+  - { check: facility, item: Emergency Printer }
+  - { check: can_mine }
+keep:
+  - { check: powered }
+  - { check: module_fitted, group: Power Generator }
+help: Switch on main power and the generator, then put a lens into the Cutting Laser.

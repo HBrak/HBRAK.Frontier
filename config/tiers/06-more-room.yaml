@@ -1,0 +1,13 @@
+# Tier 6: more room. The Wilderness ship has a 349.8 m3 hold; the Creche ship (12.3 m3) stops here for now.
+version: 1
+id: more-room
+title: More room in the hold
+enter: []
+stock: []
+blueprints: {}
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: cargo_capacity, at_least: 300 }
+keep:
+  - { check: cargo_capacity, at_least: 300 }
+help: The hold is too small to go on (a printed Cargo Hold is a 384 m3 item and cannot be collected into 12.3 m3). Either merge a section with a Cargo Hold by hand, or start in the Wilderness, whose ship already has the room.

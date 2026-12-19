@@ -1,0 +1,34 @@
+# Tier 10: a separate anchored base at the quiet site. Two types are called "Anchor": 99419 and 99000. 99419 is used here; which one is right is untested.
+# The Anchor fitted in tier 5 is used; the Anchor can only be made in an Assembler (1,000 kg C-Salt).
+version: 1
+id: base
+title: Build the base
+enter: []
+stock: []
+blueprints:
+  ship:
+    modules:
+      - { item: Cutting Laser, count: 2, online: true }
+      - { item: { name: Section Repair Unit (SRU), type_id: 95316 }, count: 1, online: true }
+      - { item: Cast Torch, count: 2, online: true }
+      - { item: Structural Brace, count: 1 }
+    sections:      # the shell of the base: a root section that can stand on its own, the cheapest one (135 t). It is fitted on the ship and detached at the hidden place
+      - { item: { name: Exclave General Root 04, type_id: 99225 }, count: 1 }
+  base:
+    modules:
+      - { item: { name: Anchor, type_id: 99419 }, count: 1 }
+      - { item: Command Pod, count: 1 }
+      - { item: Hatch, count: 1 }
+      - { item: Emergency Generator, count: 1, online: true }
+      - { item: Fuel Bay, count: 1 }
+      - { item: Cargo Hold, count: 1 }
+      - { item: Emergency Processor, count: 1, online: true }
+      - { item: Emergency Printer, count: 1, online: true }
+      - { item: { name: Emergency Assembler, type_id: 99663 }, count: 1, online: true }
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: sections, item: { name: Exclave General Root 04, type_id: 99225 }, at_least: 1 }
+  - { check: assembly, role: base, complete: true }
+keep:
+  - { check: assembly, role: base }
+help: The app builds the base section and attaches it to the ship. Fitting it out, the hidden place and the detach follow; the detach always asks you.

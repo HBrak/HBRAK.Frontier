@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HBRAK.Frontier.Domain\HBRAK.Frontier.Domain.csproj" />
+    <ProjectReference Include="..\HBRAK.Frontier.Ghost\HBRAK.Frontier.Ghost.csproj" />
+  </ItemGroup>
+</Project>

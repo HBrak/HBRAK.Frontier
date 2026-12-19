@@ -1,0 +1,31 @@
+{
+ "ball_id": "9223372036849496846",
+ "berth_host_id": null,
+ "berthed": false,
+ "in_space": true,
+ "max_speed": 0.0,
+ "mode": 16,
+ "mode_name": "manual",
+ "position": [
+  1000.0,
+  2000.0,
+  3000.0
+ ],
+ "radius": 8.028741836547852,
+ "ship_item_id": 1000000480253,
+ "ship_name": "Assembly #TEST",
+ "solar_system_id": 30000001,
+ "speed": 0.0,
+ "speed_fraction": 0.0,
+ "type_id": 95968,
+ "type_name": "Assembly",
+ "untrusted": [
+  "/ship_name"
+ ],
+ "velocity": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "warp_phase": null
+}

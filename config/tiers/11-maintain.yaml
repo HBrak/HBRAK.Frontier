@@ -1,0 +1,18 @@
+# Tier 11: keep everything running. The last tier has no milestone.
+version: 1
+id: maintain
+title: Maintain
+enter: []
+stock: []
+blueprints:
+  ship:            # the finished miner and hauler
+    modules:
+      - { item: Cutting Laser, count: 2, online: true }
+      - { item: Cast Torch, count: 2, online: true }
+      - { item: Leap Booster, count: 4, online: true }
+      - { item: { name: Section Repair Unit (SRU), type_id: 95316 }, count: 1, online: true }
+      - { item: Structural Brace, count: 2 }
+limits: { recipes: all, ores: all, places: all }
+keep:
+  - { check: assembly, role: base }
+help: Everything is built; the app keeps fuel and stock topped up.

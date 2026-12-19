@@ -1,0 +1,15 @@
+# Tier 4: leave the start cloud by the Slingshot.
+version: 1
+id: leave-start
+title: Leave the start area
+enter: []
+stock: []
+blueprints: {}
+errands:
+  - { name: slingshot, optional: false, done_when: [ { check: left_start } ] }
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: left_start }
+keep:
+  - { check: left_start }
+help: Fly to the Slingshot shown by the objectives and start its cast yourself.

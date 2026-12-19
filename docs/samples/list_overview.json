@@ -1,0 +1,49 @@
+{
+ "objects": [
+  {
+   "azimuth": -91.8,
+   "ball_id": "9223372036833816439",
+   "distance": 703.4100789895124,
+   "elevation": 1.4,
+   "group_name": "Modular",
+   "item_id": null,
+   "lootable": false,
+   "name": "Assembly #TEST",
+   "type_id": 95968,
+   "type_name": "Assembly"
+  },
+  {
+   "azimuth": -94.5,
+   "ball_id": "9223372036836472920",
+   "distance": 1797.269789344328,
+   "elevation": 43.6,
+   "group_name": "Modular",
+   "item_id": null,
+   "lootable": false,
+   "name": "Assembly #TEST",
+   "type_id": 95968,
+   "type_name": "Assembly"
+  },
+  {
+   "azimuth": -1.1,
+   "ball_id": "9223372036850012634",
+   "distance": 94300523589.76859,
+   "elevation": 1.1,
+   "group_name": "Stargate",
+   "item_id": 60005734,
+   "lootable": false,
+   "name": "Stargate (TEST)",
+   "type_id": 79881,
+   "type_name": "Stargate (R-Type)"
+  }
+ ],
+ "offset": 0,
+ "ships": 2,
+ "total": 3,
+ "truncated": false,
+ "untrusted": [
+  "/objects/0/name",
+  "/objects/1/name",
+  "/objects/2/name"
+ ]
+}

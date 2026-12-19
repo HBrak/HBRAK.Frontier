@@ -1,0 +1,27 @@
+{
+ "exterior_limit": 15,
+ "exterior_modules": 4,
+ "interior_modules": 10,
+ "section_count": 1,
+ "sections": [
+  {
+   "exterior_modules": 4,
+   "free_connectors": [
+    1,
+    4,
+    5,
+    6
+   ],
+   "interior_modules": 10,
+   "joints": [],
+   "limit_t": 5775.7,
+   "load_mark": "",
+   "load_t": 445.7,
+   "name": "Section #0",
+   "root": true,
+   "section_id": 1000000480268,
+   "type_id": 99225,
+   "type_name": "Exclave General Root 04"
+  }
+ ]
+}

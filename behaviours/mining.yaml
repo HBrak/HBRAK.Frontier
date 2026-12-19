@@ -1,0 +1,25 @@
+version: 1
+id: mining
+root:
+  id: main
+  type: always_after
+  comment: Mine one ore from one rock in the shade and pick the chunks up (spec 16). The beam is off after every exit.
+  children:
+    - id: work
+      type: guarded_sequence
+      children:
+        - { id: at-place, type: condition, name: at_place }
+        - { id: safe, type: condition, name: safe }
+        - { id: shade, type: action, name: go_to_shade }
+        - { id: laser, type: action, name: prepare_laser }
+        - id: mine-loop
+          type: repeat_until
+          params: { condition: enough }
+          children:
+            - id: beam-and-pick
+              type: sequence
+              children:
+                - { id: beam, type: action, name: beam }
+                - { id: pick-up, type: action, name: pick_up }
+    - { id: beam-off, type: action, name: beam_off }
+layout: {}

@@ -1,0 +1,585 @@
+GHOST PROTOCOL: call the game client's API.
+Game commands come from the running client's catalog.
+
+Usage: ghostprotocol [OPTIONS] [COMMAND]
+
+Commands:
+  list                           List the running clients as a JSON array (needs no client)
+  call-json                      Call a catalog command with JSON from stdin: {"command": "<name>", "arguments": {...}}
+  control                        Manage writer ownership; observers stay concurrent
+  catalog                        Print the selected client's catalog of commands and events
+  events                         Stream live events, one JSON line each, until interrupted
+  cockpit                        Fly the selected client's pilot in a full-screen terminal view
+  mcp                            Serve MCP tools for --program (or only --character)
+  pair                           Ask the player to pair --program with this character
+  pilot-task                     Hand the Built-in pilot (the game's small local model) a goal; it plays it and prints each step as JSON
+  connect                        Connect --program to an AI app, or print its MCP settings
+  abort_self_destruct            Abort a running Self Destruct from the ship menu and answer its confirmation Yes; the countdown is short, so
+  activate_module                Activate a module as its HUD slot does: a weapon fires at the active target, a repairer repairs, a transponder
+  activate_shell                 Become a crowned Shell of yours in your Nest, as the Nest window's Become does, answering its confirmation Yes:
+  activate_trade_protocol        Activate a Nomad Trade Protocol in your Relay's hold, as its item menu's Activate Trade Protocol does: the protocol
+  add_contact                    Add a character to your contacts, as their menu's Add Contact and its window do: on your watchlist or not
+  add_waypoint                   Add a solar system to the end of the route (the map's Add Waypoint). system is a name or an id your character
+  advertise_fleet                Advertise your fleet in the Fleet Finder, as the Advert tab's Submit does (the boss only): its name, description,
+  aim_mining                     Move a held mining beam's crosshair to another point of the object it is on, as moving the mouse while holding
+  aim_weapon                     Move a firing weapon's crosshair to a new world direction, as moving the mouse while holding fire does. The
+  answer_fleet_join_request      Answer a join request as its row in the Join Requests list does: accept invites the pilot to the fleet (they
+  answer_prompt                  Answer a prompt from list_prompts by pressing one of its buttons, as clicking it does. Acknowledgements (OK,
+  answer_tribe_application       Answer an application, as the applications tab's buttons do. The tribe's side (Personnel Manager): accept
+  apply_to_fleet                 Join a fleet from the Fleet Finder, as its Join on an advert does: the boss gets your request, or, for a fleet that
+  apply_to_tribe                 Apply to join a player tribe, as its Show Info's Apply to Join does, with an application text. The tribe then
+  approach                       Fly to an object in space and hold a gap to it (the menu's Approach). As in the game, Approach needs a module
+  ascend                         Ascend, as the shell panel's Ascend and then the Ascension view's Ascend do: everything this incarnation acquired
+  ask_player                     Ask the player a question with two to four answer buttons in the GHOST PROTOCOL window, which opens if it
+  assign_builder                 Assign a Section Builder (Assembler) to the build plan, or unassign it, as its card's Assign to plan / Unassign
+  audit_tribe_member             Read one member's history as the Members tab's Auditing journal shows it (the Auditor role): joining, leaving,
+  available_commands             Which commands you can use right now, as the screens you are on allow them: for each command, available and,
+  awaken_shell                   Awaken a sedated Shell in your Nest. Cycle 8's Nest window does not offer it: refused with NotOffered. A sedated Shell wakes as it is stored (store_shell_in_nest).
+  berth                          Dock your ship in your own Refuge, as its menu's Dock does: you must be within its access_range (get_berth;
+  block_contact                  Block a character, as their menu's Block Contact does, or unblock them (Unblock Contact).
+  board_berthed_ship             Board the ship berthed in your Refuge, as its menu's Board (from another berth) or Swap and Board (from open
+  board_ship                     Board an empty ship in space, as the space menu's Board Ship does (Swap and Board while your ship is berthed
+  build_move_call                Build a transaction that calls one Move function, from typed arguments, ready for preview_dapp_transaction and
+  build_structure                Place a structure from list_build_options, as confirming a placement in build mode does. It goes at the given
+  buy_from_trader                Buy a stack from a roaming trader, as its window's Buy does: the price comes off your wallet and the items land in
+  buy_lenses                     Buy mining lenses at your Relay, as its window's Buy Lenses does: paid in EVE tokens at the price get_relay
+  cancel_construction            Cancel your construction site, as answering yes to its menu's Cancel Construction does: what was deposited is
+  cancel_docking                 Stop docking: end the flight dock started and leave docking mode (the pilot's Esc). A ship the magnet has
+  cancel_lock                    Stop a lock that is still in progress, as the menu's Cancel Lock does (unlock_target drops a finished one).
+  cast_abort                     Back out of the cast under way, as Esc and Cancel Cast do: a charging cast is aborted (aborted charge), else the plot is
+  cast_commit                    Commit the plotted cast, as the cast key does: the aim is fixed (on the plot when get_cast_status reads aligned,
+  cast_plot                      Plot a cast to a target list_cast_targets gives (a system or a site), as picking it in the cast view does with
+  check_placement                Check a placement as build mode's ghost shows it before you confirm: ok (green), or the reason and the warning
+  clear_lines                    Remove every debug line you drew (draw_line).
+  clear_route                    Clear the autopilot's route, which also turns the autopilot off (Clear All Waypoints). The ship stops following
+  clear_spent_charges            Clear a Charge Rack's spent units into cargo as scrap, as its card's Clear spent only does (a Reload of no type:
+  clear_watchlist                Empty your watchlist, as the Watchlist window's Clear Watchlist does.
+  collect_output                 Collect a finished job (Withdraw in the Digital Chemistry window): what it made is minted into your ship's
+  construct_planned_section      Construct a planned Section with an assigned Builder, as the planned Section card's Construct does: the plan
+  create_crown                   Create a Crown, as the Character window's Create Crown and its Weave do: the Crown carries up to 6 of your
+  create_fleet                   Form a new fleet with you as its boss (the fleet window's Form Fleet). Returns the new fleet's fleet_id, null if
+  create_squad                   Create a squad in a wing, as the wing menu's Create New Squad does (fleet boss, leader or its wing commander).
+  create_tribe                   Create a tribe, as the Tribe window's Create New Tribe and its form do: you become its CEO and leave your
+  create_wing                    Create a wing, as the fleet window's Create New Wing does (fleet boss or leader); the game gives it a squad.
+  crown_shell                    Crown a Shell of yours in your Nest with a Crown of yours from the ship's cargo, as the Nest window's Crown and
+  deactivate_module              Stop an active module, as clicking its active HUD slot does: a repeating module stops at the end of its
+  delete_crown                   Delete the Crown your shell wears, as the shell panel's Crown slot Delete did, answering its confirmation Yes: the
+  delete_memory                  Delete a Memory, as its card's Delete does, answering the confirmation Yes: from the shell panel (the shell's own,
+  delete_raiment                 Delete the Raiment your shell wears, as the shell panel's Raiment slot Delete does: it is gone for good. Returns the
+  delete_squad                   Delete a squad, as its menu's Delete Squad does (a commander or the fleet boss).
+  delete_wing                    Delete a wing, as its menu's Delete Wing does (fleet boss, leader or its wing commander).
+  deliver_section                Deliver the Section your Section Builder (Assembler) has made onto a free port of your ship, as the ship
+  deploy                         Press a launch bay's HUD slot: it ejects one loaded deployable into space (list_charges shows what is loaded;
+  deposit_fuel                   Put fuel from your cargo into one of your network nodes, as dropping it on the node's fuel input in its
+  deposit_items                  Deposit items into an object's Deposit window, as dragging a stack from its cargo panel onto a slot does: up to
+  detach_section                 Detach Sections from your ship at one joint, as a Section card's Detach and then CONFIRM DETACH's hold do: the
+  directional_scan               Fire a directional scan through a fitted scanner module, as scan mode does: a cone of angle degrees (2.5 to 45)
+  dismantle_structure            Dismantle your structure, as answering yes to Dismantle does: the structure is removed and what it held is
+  dismiss_keeper_message         Dismiss the Keeper box's message, as its Dismiss link does. The game shows its next message only once the box
+  dock                           Dock at a Creation: a docking port, a structure, a ship or a loose Section, whatever F docks at in the game.
+  draw_line                      Draw a line in space between two world points (metres, the frame get_ship_state's position and
+  edit_contact                   Edit a contact, as their menu's Edit Contact and its window do: whether they are on your watchlist.
+  edit_structure_details         Set one of your structures' name, description and dApp URL, as the edit on its dApp page does (the page its
+  edit_tribe_details             Edit your tribe's details, as the Tribe window's Edit Details does (a director of a player tribe): its
+  edit_tribe_title               Edit one of your tribe's named titles, as Title Management's Save does (a Director): its name, and the general
+  eject_berthed_ship             Put the ship berthed in your Refuge out into space, as its menu's Eject Ship does (you are berthed in another
+  enter_game                     Enter the game as one of the account's characters (the character selection screen's Enter). Returns once the
+  exchange_currency              Exchange currency as the Wallet's Open currency exchange does: to "eve" spends amount LUX (whole LUX) for EVE
+  expel_tribe_member             Expel a member from your tribe, as their menu's Expel does (a Director's, on another member), answering its
+  find_character                 Find player characters by name, as the game's search window does: each match's character id and name, the id
+  find_services                  Find the structures near you that offer something on chain: those whose owner set an extension or a dApp URL.
+  fire_weapon                    Press fire on a weapon with its crosshair along a world direction x, y, z, as the player does with the mouse
+  fit_crown                      Fit a Crown from your cargo to your shell, as dropping it on the shell panel's Crown slot does (an empty slot
+  fit_raiment                    Fit a Raiment from your cargo to your shell, as dropping it on the shell panel's Raiment slot does (an empty
+  fleet_broadcast                Send a fleet broadcast, as its key does (and, for one with a target, holding the key and clicking the object):
+  fly_to                         Fly to an object or a point in space, steering the ship as a pilot flies by hand: for what approach cannot
+  get_beam_end                   Read where the beam of a weapon you fired along a direction (fire_weapon) is drawn to stop, as the client's turret
+  get_beam_state                 Read a beam module's state: whether it is firing (active, as its HUD slot shows, or held by start_mining or
+  get_berth                      Read a Refuge as its menu and bracket show it: what the menu offers you now (berth: Dock; undock; board or
+  get_build_plan                 Read your ship's build plan, as the management view's Plan mode (K) shows it: the planned Sections (entry_id,
+  get_cast_quote                 Quote a cast to a target list_cast_targets gives, as the cast view's card reads it, without making it: castable,
+  get_cast_status                Read the cast under way: plotted (a destination is plotted and the ship aligns to it; plot gives the direction,
+  get_chain_account              Read your account on chain: your Sui wallet address, your character's object id and its OwnerCap, the OwnerCaps
+  get_character_sheet            Read the Character window (Self and Incarnation tabs): your character id and name (what fleet and contact
+  get_collision_shapes           Read the collision hulls around your ship, the same shapes the walls and hulls on screen are flown and traced
+  get_deposit                    Read the Deposit window an object opens for you, as its Interact or menu entry opens it: kind (construction for
+  get_direction                  Where an object is from your ship, as its bracket on the screen shows it: the surface distance (as list_nearby
+  get_dock_services              Read the docked window's services for the point you are docked at, as its sidebar lists them: cargo_access (the
+  get_dock_status                Where a dock stands: docked, docking_mode (a plan is committed), target_id, magnet (pulling, captured or null),
+  get_fleet                      Read your fleet: its id (null when you are in none), its members (character id, name, role), boss_id (the
+  get_fleet_structure            Read the fleet window's Fleet tab: each wing and its squads with the names the window shows (Wing 1, Squad 1
+  get_flight_input               Read the flight keys' state and your ship's attitude, as the screen shows them: the held pitch, yaw, roll,
+  get_gate                       Read a Smart Gate as its Interact window and space menu show it: whether it is yours and online, whether it is
+  get_guidance                   Read which control an active objective has the HUD mark as the next one to use (the red corner brackets with a
+  get_jump_drive_range           Read how far your ship's jump drive reaches, in light years (range_ly), as the map's Jump using Jump Drive
+  get_keeper_message             Read the message the HUD's Keeper box is showing, as plain text, and the extra link it offers beside Dismiss
+  get_map_info                   Read the system map's info panel, as selecting a system or something in it shows it: the title, type and
+  get_merge_preview              Read what Merge Section would do with the Creation your ship is docked to, as the Merge Creation panel shows it
+  get_node_fuel                  Read a network node's fuel, as its Interact window shows it: fuel type and quantity, holds (the most units of
+  get_relay                      Read your Relay's trade window, as its owner sees it: online, in_reach (within its access range, where the
+  get_render_off                 Read whether the client has stopped drawing the game world (set_render_off).
+  get_respawn_state              Read where you are in the death loop. phase is "death_screen" (the death message is up: its title, time, solar
+  get_rock_analysis              Read what you have analyzed of a composite rock, as the Material Analyzer's card shows it (hold the analyzer's
+  get_room_ammo                  Read a Handling Room's ammo setting, as its card shows it: the type its turrets are fed (current) and every
+  get_route                      Read the autopilot as the HUD shows it: whether it is on, its waypoints, and the jumps left on the route to
+  get_shell_status               Read the HUD's shell panel: shell_points (injuries carried) against shell_points_cap (at the cap the shell is
+  get_ship_state                 Read your ship's current state: whether it is in space, whether it is berthed in a Refuge (berthed, and
+  get_ship_stats                 Read the ship management view's Stats panel: its sections (Structure, Propulsion, Fuel & Energy) and each row's
+  get_structure_chain            Read a structure as it is on chain: object id, kind (storage_unit, gate, turret, network_node...), status, the
+  get_structure_details          Read one of your structures' name, description and dApp URL, as its dApp page shows them. An empty dApp URL
+  get_system_map                 Read what the system map's side panels show for a solar system, with the panels' words: resource potential (the
+  get_temperature                Read the HUD's heat panel: the ship's internal temperature and the external temperature around it (kelvin),
+  get_trader                     Open a roaming trader's window, as its space menu's Interact does, and read it: what it sells (item id, type,
+  get_transponder_mode           Read a transponder's Transponder Mode (its slot menu's dialog): the channel it broadcasts on (tribe: your
+  get_tribe                      Read the Tribe window's home tab: your tribe's id, name, ticker, CEO and founder (character ids), member count,
+  get_turret                     Read a Smart Turret as its Interact window shows it: whether it is yours and online, the turret modules it can
+  get_view                       Read which view is on screen (inflight is space; system_view the system map; starmap_new the star map;
+  get_vitals                     Read your ship's vitals: docked point (null when undocked), the Refuge it is berthed in (berth_host_id, null
+  get_wallet                     Read your balances as the Wallet window's tabs show them: LUX, and EVE tokens (null while that tab shows none:
+  get_wallet_overview            Read the Wallet window's LUX Overview tab, the last 30 days: total income and expenses and the chart's segments
+  give_money                     Give LUX to a character, as their menu's Give Money and its transfer window do: the amount and an optional
+  give_shares                    Give shares, as a share row's Give Shares in the Wallet does: count shares in tribe_id to a character or a
+  initiate_static_cast           Initiate Cast on a static, as its bracket's F action or its menu's Initiate Cast does: a static is an object that
+  install_exterior_module        Put an exterior module from your cargo on a hull anchor from list_exterior_spots, as dropping it there in the
+  install_module                 Install an interior module from your cargo at a spot from list_fit_spots, as placing it there in the fitting
+  invite_to_fleet                Invite a character to your fleet. The character's player (or agent) answers with respond_fleet_invite. A
+  jettison                       Jettison stacks from your cargo into a can in space, as selecting them in the cargo window and pressing
+  jettison_industry_items        Jettison a finished job into a new can beside the facility instead of collecting it (the window offers it when
+  jettison_section               Jettison the Section your Section Builder (Assembler) has made, as the ship management window's Jettison does: it
+  jump                           Jump through a stargate or a connected player-built gate (the menu's Jump), or activate a Warp Gate (an
+  jump_drive                     Jump to another solar system with your ship's jump drive, as the star map's Jump using Jump Drive does: the
+  jump_gate                      Jump through a Smart Gate, as the space menu's Jump To does: it must be online and linked (or a slingshot with
+  kick_fleet_member              Remove a member from your fleet, as Kick Fleet Member in that member's menu does (the call is its confirmation).
+  launch_berthed_ship            Launch the ship berthed in your Refuge out into space, as the berthed ship's own menu entry Launch does: the
+  launch_item                    Launch an item from your cargo to space, as the cargo window's Launch to Space does: a Shelter unpacks into a
+  leave_fleet                    Leave your fleet. When you are its boss, the game hands the fleet to another member and it goes on without
+  link_gate                      Link your gate to another of your gates, as the Interact window's Link does: a transaction your client's wallet
+  link_modules                   Link two modules, as the fitting view's Link mode does: L on the source module's card, a pick on the target,
+  list_abilities                 What each fitted module can do, from the abilities the game declares for it (the same list its HUD slot, slot
+  list_beacons                   List the lit transponder beacons in this system, as the system view shows them: beacon_id, the beacon's type,
+  list_build_options             List what build mode offers: each structure's type, whether it is the network node, the materials it takes
+  list_cargo                     List your ship's cargo: item id, type, quantity and its unit (kg for a continuous material such as a regolith,
+  list_cast_targets              List where a cast can take your ship, as the cast view offers it: the destination of your route when it is another
+  list_characters                List the characters on the logged-in account, and which one is in the game (null at character selection).
+  list_charges                   Read a module's charge slot, as right-clicking its HUD slot shows: what is loaded (null if nothing) and the
+  list_collision_objects         List the objects within reach that have collision hulls, without their geometry, so a pilot that maps a place can
+  list_contacts                  Read the Contacts window: your contacts (character id and name, whether on your watchlist and, for watchlist
+  list_container                 Open a container or wreck and read what it holds, as its loot window lists it: item id, type, quantity,
+  list_deliver_ports             List the free ports of your ship a Section your Section Builder (Assembler) has made can be delivered onto, as the
+  list_dock_hold                 List what the docked window's Cargo Access hold offers (the port's shared, take-only container): item id, type,
+  list_dock_ports                List the ports Docking mode marks for a dock at a Creation (hold Alt in docking mode to see them), by lane: dock
+  list_exterior_spots            List the free hull anchors an exterior module in your cargo (a turret, a mining laser) can go on, as the fitting
+  list_fit_spots                 List where an interior module fits: the section, the anchor cell (x and y across the floor, and its level: a
+  list_fleet_adverts             Read the Fleet Finder: the fleet adverts open to you, as its Find Fleets tab lists them: fleet_id, name,
+  list_fleet_broadcasts          List the fleet window's broadcast history, newest first, as the window lists it: the broadcast's name, who sent
+  list_fleet_join_requests       List the Join Requests the fleet window shows the boss: pilots who asked to join through an advert that needs
+  list_fleet_moves               List the moves the fleet window offers for a member (its Move Fleet Member menu): each a role (leader,
+  list_game_messages             List the recent messages in the player's log window, oldest first: time (Unix seconds, as events give it), kind
+  list_hardpoints                Gone with cycle 8, which mounts exterior modules on the hull instead of on hardpoints: use list_exterior_spots.
+  list_industry                  List your recipe facilities as the Digital Chemistry window's tabs show them: your ship's printer (Emergency
+  list_keys                      List the game's key commands, as Settings > Shortcuts lists them: name, label, category, the key bound to it
+  list_kill_reports              List your kill reports as the character sheet's Combat Log lists them, newest first: kills (your final blows) or
+  list_known_systems             List the solar systems your star map draws: id, name, region, distance in light years, whether you have been
+  list_landmarks                 List the landmarks in your solar system, nearest first: stargates, planets, moons, suns, Lagrange points and
+  list_markers                   Read what the HUD marks in space: each object an active objective step (or anything else that uses the game's
+  list_module_links              Read your ship's module links as the fitting view shows them: each module's link ports (kind, input or output,
+  list_modules                   List your ship's fitted modules: module id, type, group and category, whether it is online, whether it is
+  list_my_structures             List the structures you own, as the game lists your assemblies: item id, type, name, state (unspecified while it
+  list_nearby                    List the objects near your ship, nearest first: each with its ball id, item id, type, group and category,
+  list_nest                      Read a Nest of your ship as its window shows it: the Shells it holds (item id, type, name, crowned, and yours:
+  list_notifications             List the notifications the HUD's notification center has shown since the API started, oldest first (up to 50):
+  list_objectives                List your current objectives as the HUD's Objectives panel shows them: key, title, description, whether it is
+  list_overview                  List what your HUD labels around your ship, nearest first, all around (the HUD shows only what the camera
+  list_prompts                   List what the game is asking the player right now: message boxes and choice windows (such as the first-login
+  list_recipes                   List the recipes a facility may run (its SCHEMA tab): recipe_id, name, kind (refine or print), run_seconds,
+  list_sections                  List your ship's Sections as the management view shows them: its header (sections, interior_modules,
+  list_shares                    The shares the Wallet lists: view "mine" is the Shares tab of your LUX wallet (the tribes you hold shares in),
+  list_ships                     List the other ships your client can see, nearest first, NPC ships among them: ball id, type, name, owner
+  list_signatures                List the unresolved scan signatures your HUD shows as blobs in your solar system (a blob from the system you
+  list_sites                     List the sites you know in your solar system, as its map marks them (rifts, wreck sites and the like), nearest
+  list_storage                   List what a storage structure holds, as its inventory window lists it: item id, type and quantity. kind says
+  list_targets                   List your targets: ball ids locked, ball ids being locked, the active one (what activate_module fires at;
+  list_tribe_applications        List membership applications as the applications tabs show them: mine (yours, to any tribe) and tribe (your
+  list_tribe_members             List your tribe's members as the Tribe window's Member List tab shows them: character id and name, title, when
+  list_tribe_pending_expulsions  Read the Members tab's Auto Removal list (a Director's): each member whose expulsion is queued because they were
+  list_tribe_titles              List your tribe's named titles as Title Management does: each of its sixteen slots by title id, its name and
+  list_visible_structures        List the Cairns and structures the system view shows by transponder: your own Cairns, and the Cairns and
+  list_wallet_transactions       Read the Wallet window's LUX Transactions tab, newest first: each row's date, type, amount, balance after it,
+  load_charge                    Load charges of one type from your cargo into a module, as picking it under Switch to in the HUD slot's menu
+  load_turret                    Arm a Smart Turret from your cargo, as dropping a stack on its Interact window does: slot module puts a turret
+  load_turret_from_rack          Load a Rack-fed turret that is held empty from its Rack, as its slot's Load from its Rack (and the Rack card's
+  lock_target                    Lock an object as a target (the targeting button), waiting up to 8 seconds for the lock to complete: locked
+  look_around                    Look around your ship for what you would fly into, as the walls and hulls on screen show it: for each direction
+  loot                           Take everything from a container or wreck into your cargo (the cargo window's Take All). The ship must be
+  make_fleet_leader              Make another member the fleet's boss, as Make Fleet Leader in that member's menu does: get_fleet's boss_id
+  manage_contact_labels          Manage your contact labels as the Contacts window does: create (Manage Labels' Create, with name), rename
+  merge_section                  Merge Section: take the Creation your ship is docked to (a loose Section, an Assembly) into your ship, as the
+  move_fleet_member              Move a member to a role, wing and squad, as picking that entry of the fleet window's Move Fleet Member menu
+  move_module                    Move a fitted interior module to another spot from list_fit_spots, as picking it up in the fitting view,
+  move_to_container              Move a stack from one of your ship's containers (Cargo Bins, exterior Cargo Containers, the Ore Hold: list_cargo's
+  notify_player                  Show the player a message from this program in the GHOST PROTOCOL window, which opens if it is closed.
+  open_view                      Open a view as its key or tab does: inflight (back to space), system_view, starmap_new, or character_sheet
+  pause_job                      Pause the running job, as Pause in the Digital Chemistry window does: its countdown stops where it is, and only
+  plan_section                   Plan a Section onto your ship, as placing one in Plan mode does (a recipe from the grid, a free connector, R to
+  press_key                      Press a key, as pressing its bound key does, whether or not a key is bound to it: open a view or window
+  preview_dapp_transaction       Preview a transaction before signing it: your wallet builds it (and signs it, but it is never sent) and the chain
+  preview_recipe                 Ask the server what a recipe would do with your stacks, writing nothing (the window's plan): the stacks each
+  publish_location               Publish your structure's location, as its Interact window's Publish Location does: its position goes on chain
+  publish_move_package           Publish a Move package you built (sui move build --dump-bytecode-as-base64 prints its modules and dependencies):
+  put_in_storage                 Put a stack from your cargo into a storage, as dropping it on the storage's inventory window does (all of it,
+  quit_tribe                     Quit your tribe, as the Tribe window's Quit does, answering its confirmation OK: you return to an NPC tribe.
+  read_dapp_page                 Read the dApp page a structure's owner points players to (its on-chain dApp URL, the page its Interact window
+  ready_module                   Arm a weapon or scanner from its action-bar slot, as pressing the slot's key does: a weapon (a Cutting Laser, an
+  refuel                         Load fuel from your cargo into the fuel tank, as the HUD fuel widget's Load does: it draws from the ship's Cargo
+  refuel_at_dock                 Fill your tank from the port you are docked at, as the docked window's Refueling pane does: the port gives the
+  regroup_fleet                  Regroup the fleet, as the fleet window menu's Regroup does: every member in your bubble (in your wing or squad when
+  remove_contact                 Remove a contact, as their menu's Remove Contact does, answering its confirmation Yes.
+  remove_fleet_advert            Take your fleet's advert out of the Fleet Finder, as the Advert tab's Remove does, answering its confirmation Yes
+  remove_planned_section         Take a planned Section out of the plan, as its card's Remove from plan does (one being constructed keeps its
+  remove_waypoint                Take a solar system off the route (the map's Remove Waypoint). Returns the waypoints left in order.
+  rename_shell                   Rename a Shell in your Nest. Cycle 8's Nest window does not offer it: refused with NotOffered. Only the shell you are in is renamed, on the shell panel.
+  rename_ship                    Rename your ship, as the management view's header rename does (the name prompt's OK): others see the new name
+  rename_squad                   Rename a squad, as its menu's Change Name does (a commander or the fleet boss).
+  rename_structure               Rename an object, as its menu's Set Name does: your structures, construction sites and containers (up to 100
+  rename_wing                    Rename a wing, as its menu's Change Name does (fleet boss, leader or its wing commander).
+  repackage_item                 Repackage an assembled item, as its menu's Repackage and the Yes of its confirmation do: it goes back into its
+  respawn_at                     Wake up at a location on the respawn map, as picking its marker, the spawn and the method on its card and
+  respond_fleet_invite           Answer the fleet invitation the game is showing you, as its Yes or No button does. While you are in a fleet,
+  restart_tutorial               Start the tutorial over from its first objective, as Restart Objectives in the system menu (Esc) or the
+  resume_job                     Resume the paused job, whoever paused it, as Resume in the Digital Chemistry window does: its countdown picks up
+  sedate_shell                   Sedate a Shell in your Nest. Cycle 8's Nest window does not offer it: refused with NotOffered.
+  select_industry_module         Show a ship module's tab in the Digital Chemistry window, as clicking it does; the window opens on it when it is
+  select_target                  Make one of your locked targets the active one, as selecting its bracket does: activate_module fires at the
+  self_destruct                  Self Destruct your ship from the ship menu and answer its confirmation Yes. The ship, its cargo and its fitted
+  sell_feral_data                Sell Feral Data from your Relay's hold, as its window's Sell Feral Data does: the price per unit is paid into
+  sell_to_trader                 Sell to a roaming trader, as its window's Sell does: up to the quantity it still wants of that type, taken from
+  send_tribe_invitation          Invite a character to your tribe, as their menu's Send Corporation Invitation does (a Personnel Manager's, to
+  set_auto_join_squad            Set the squad new members join, as its menu's Set Squad as Auto Join does, or clear it with squad_id 0 (Remove
+  set_flight_input               Hold the flight keys: the stick a player moves with the keyboard or a pad. Each value is a deflection, not an
+  set_flight_mode                Turn Assisted Flight on or off, as the game's flight-mode toggle does. Assisted Flight steers the ship toward
+  set_gate_destination           Set the system your slingshot jumps to, as its Interact window's destination list does (one of
+  set_module_online              Bring a module online (powered and ready) or take it offline, as the fitting window's power switch does.
+  set_render_off                 Stop or resume drawing the game world, for a client a program plays: the space scene goes black, every window
+  set_room_ammo                  Set the ammo type a Handling Room feeds its turrets, as its card's "Change ammo to <type>" does (the card steps
+  set_root_section               Make a Section the ship's root, as its card's Set root and then Confirm do in the management view. The root is
+  set_route                      Travel to another solar system: set it as the only waypoint and turn the autopilot on (the map's Set
+  set_ship_power                 Flip your ship's Power switch (the management view's Power On/Off). Off cuts the ship's power and on restores
+  set_structure_extension        Set which extension rules one of your structures (a storage unit, gate or turret), as a builder does from their
+  set_structure_online           Bring one of your structures online, or take it offline, as its Interact window does. The change is a
+  set_structure_transponder      Set one of your own Cairns' or structures' Transponder Mode, as its window does (Off, My Tribe or Set Code): a
+  set_takes_fleet_warp           Choose whether your ship follows the boss's fleet warps (the fleet window's setting).
+  set_throttle                   Set your ship's throttle: the fraction of max speed to fly at, -0.25 to 1 (full). 0 stops accelerating and
+  set_transponder_mode           Set a transponder's Transponder Mode and press OK, as its slot menu's dialog does: the setting is saved for the
+  set_tribe_contact              Add a character to your tribe's contacts, as their menu's Add Corp Contact does (the Diplomat role), or remove
+  set_tribe_member               Edit a tribe member, as Edit Member's Save does: set their title, their general roles as the whole set they
+  sever_connection               Acknowledge the death message, as holding its Sever Connection button does. The game then opens the respawn map
+  show_info                      Read what Show Info says, as its Attributes tab lists it: the type name, its description, and each attribute with
+  sign_dapp_message              Sign a personal message as a dApp page does through the game's wallet (a page proving who you are): the text,
+  sign_dapp_transaction          Sign a Sui transaction as a dApp page does through the wallet the game gives it (a structure's dApp, a builder's
+  skip_objective                 Skip one objective from list_objectives, as the Skip button on its card (or Skip Objective in its menu) does: it
+  skip_tutorial                  Skip the whole tutorial, as Skip Objectives in the system menu (Esc) or the Objectives panel's menu does: every
+  split_stack                    Split part of a stack in your cargo off into a new stack, as shift-dragging the stack within the cargo window
+  stack_all                      Merge the stacks of one type in your cargo, as the cargo window's Stack All does; with ball_id, in a storage
+  start_job                      Start a recipe (Start in the Digital Chemistry window): its inputs are taken from your stacks now, and what it
+  start_mining                   Start mining: hold fire on a beam module (a mining laser such as the Cutting Laser) with the aim kept on an
+  stop                           Stop the ship (the Stop command) and set the throttle to 0; also ends an approach this API started. While the
+  stop_job                       Stop the job, as Stop in the Digital Chemistry window does: by default after this run (the run in progress
+  stop_mining                    Stop mining: release the held beam on a module, also after the game dropped the beam itself (no energy, the
+  stop_weapon                    Release fire on a held beam (a laser fired with fire_weapon), as letting go of the mouse does. A single-shot
+  store_shell_in_nest            Put a Shell into your Nest, as dropping it on the Nest window does: from your ship's cargo, or from another Nest
+  swap_worn_charges              Swap worn units for less worn spares, as a Charge Rack card's Swap worn does: each turret it feeds takes the
+  tag_target                     Tag an object for your fleet, as a fleet commander's space menu Tag does: a digit 0 to 9 or one of the letters A
+  take                           Take an object into your cargo, as the F action's Take does: salvage (such as a Mummified Clone), ore dropped by
+  take_from_container            Take one stack from a container or wreck into your cargo, as dragging it out of the loot window does, or part of
+  take_from_dock                 Move a stack from the dock's hold to your cargo, as the docked window's Take does; item_id 0 takes everything,
+  take_from_storage              Take a stored stack into your cargo, as dragging it from the storage's window onto your cargo does (all of it,
+  take_shell_from_nest           Take a Shell out of your Nest into your cargo. Cycle 8's Nest window does not offer it: refused with NotOffered. A Shell leaves a Nest only for another Nest
+  uncrown_shell                  Take the Crown off a Shell of yours in your Nest, as the Nest window's Uncrown does, answering its confirmation
+  undock                         Undock (the Undock button): from the docking port the ship is clamped to, or from every Creation it is docked
+  undock_berth                   Undock from the Refuge you are berthed in, as its menu's Undock does. The server sends the ship out heading
+  uninstall_module               Take a fitted module out to your cargo, as removing it in the fitting view and pressing Apply does, interior or
+  unlink_gate                    Unlink your gate, as the Interact window's Unlink does (signed, as Link is). A slingshot has a destination, not a
+  unlink_modules                 Unlink two linked modules, as a pick on a linked module in the fitting view's Link mode, then Confirm, does. A
+  unload_charge                  Move a module's loaded charges back to cargo, as Unload to cargo in the HUD slot's menu does; a Charge Rack's
+  unlock_target                  Release a locked target.
+  use_item                       Use a consumable from your cargo (a medical kit, a cooling kit, a remedy for a status effect), as its Use entry
+  warp_fleet_to                  Warp the whole fleet to an object (the space menu's Warp Fleet): every member set to take fleet warps warps
+  warp_to                        Warp to an object (the menu's Warp To, or Warp To Within), landing distance metres from it: 0 to 100,000 m
+  warp_to_beacon                 Warp to a lit transponder beacon, as the system view's Warp To on it does: the server warps you to the ship
+  warp_to_member                 Warp to a member of your fleet (the fleet window's Warp to Member), landing distance metres from them: 0 to
+  warp_to_structure              Warp to one of your structures in this system, as the Personal Assemblies window's Warp To does: by its item id
+  watch_squad                    Put a squad's members on your watchlist, as its menu's Add Squad Members to Watchlist does: you follow their
+
+Options:
+      --version  Print the version and exit
+  -h, --help     Print help
+
+Global options:
+      --pid <PID>           Use the client with this process id
+      --character <NAME>    Use this character (case-insensitive)
+      --registry-dir <DIR>  Registry directory. Defaults to:
+                            %FRONTIER_CLIENT_API_REGISTRY%, or
+                            %LOCALAPPDATA%\frontier-client-api\registry
+      --groups <A,B>        Limit commands and events to these groups
+                            (comma separated)
+      --program <NAME>      Act as this paired program
+                            (default: the character's only paired program)
+      --controller <ID>     Stable writer identity; requires --program.
+                            A control claim persists privately across calls.
+      --pretty              Indent JSON output
+
+Version: 1.0.0+539
+
+Exit codes:
+  0  success
+  1  the client returned an error (or connect could not write an app's settings)
+  2  usage error; if several programs are paired, pass --program
+  3  no running client, or the pipe or token store could not be read
+  4  ambiguous: several running clients match; pick one with --pid or --character
+  5  --wait timed out
+  6  protocol mismatch: GHOST PROTOCOL and the game have different major versions
+
+Enable: tick "Allow external programs" in Settings > GHOST PROTOCOL.
+Pair: ghostprotocol pair --program <NAME>, then click Allow in the game's popup.
+MCP: ghostprotocol mcp --program <NAME> serves the game's commands as tools over stdio.
+Connect: ghostprotocol connect <APP|all> --program <NAME>
+Other apps: ghostprotocol connect --print json
+=== list
+List the running clients as a JSON array (needs no client)
+
+Usage: ghostprotocol list [OPTIONS]
+
+Options:
+  -h, --help  Print help
+
+Global options:
+      --pid <PID>           Use the client with this process id
+      --character <NAME>    Use this character (case-insensitive)
+      --registry-dir <DIR>  Registry directory. Defaults to:
+                            %FRONTIER_CLIENT_API_REGISTRY%, or
+                            %LOCALAPPDATA%\frontier-client-api\registry
+      --groups <A,B>        Limit commands and events to these groups
+                            (comma separated)
+      --program <NAME>      Act as this paired program
+                            (default: the character's only paired program)
+      --controller <ID>     Stable writer identity; requires --program.
+                            A control claim persists privately across calls.
+      --pretty              Indent JSON output
+=== call-json
+Call a catalog command with JSON from stdin: {"command": "<name>", "arguments": {...}}
+
+Usage: ghostprotocol call-json [OPTIONS]
+
+Options:
+  -h, --help  Print help
+
+Global options:
+      --pid <PID>           Use the client with this process id
+      --character <NAME>    Use this character (case-insensitive)
+      --registry-dir <DIR>  Registry directory. Defaults to:
+                            %FRONTIER_CLIENT_API_REGISTRY%, or
+                            %LOCALAPPDATA%\frontier-client-api\registry
+      --groups <A,B>        Limit commands and events to these groups
+                            (comma separated)
+      --program <NAME>      Act as this paired program
+                            (default: the character's only paired program)
+      --controller <ID>     Stable writer identity; requires --program.
+                            A control claim persists privately across calls.
+      --pretty              Indent JSON output
+=== events
+Stream live events, one JSON line each, until interrupted
+
+Usage: ghostprotocol events [OPTIONS]
+
+Options:
+      --events <A,B>  Only these events (comma separated; default: every event, or every event in --groups)
+  -h, --help          Print help
+
+Global options:
+      --pid <PID>           Use the client with this process id
+      --character <NAME>    Use this character (case-insensitive)
+      --registry-dir <DIR>  Registry directory. Defaults to:
+                            %FRONTIER_CLIENT_API_REGISTRY%, or
+                            %LOCALAPPDATA%\frontier-client-api\registry
+      --groups <A,B>        Limit commands and events to these groups
+                            (comma separated)
+      --program <NAME>      Act as this paired program
+                            (default: the character's only paired program)
+      --controller <ID>     Stable writer identity; requires --program.
+                            A control claim persists privately across calls.
+      --pretty              Indent JSON output
+=== catalog
+Print the selected client's catalog of commands and events
+
+Usage: ghostprotocol catalog [OPTIONS]
+
+Options:
+  -h, --help  Print help
+
+Global options:
+      --pid <PID>           Use the client with this process id
+      --character <NAME>    Use this character (case-insensitive)
+      --registry-dir <DIR>  Registry directory. Defaults to:
+                            %FRONTIER_CLIENT_API_REGISTRY%, or
+                            %LOCALAPPDATA%\frontier-client-api\registry
+      --groups <A,B>        Limit commands and events to these groups
+                            (comma separated)
+      --program <NAME>      Act as this paired program
+                            (default: the character's only paired program)
+      --controller <ID>     Stable writer identity; requires --program.
+                            A control claim persists privately across calls.
+      --pretty              Indent JSON output
+=== pair
+Ask the player to pair --program with this character
+
+Usage: ghostprotocol pair [OPTIONS]
+
+Options:
+      --scopes <A,B>  Scopes to ask for (comma separated; default: the client's default grant)
+  -h, --help          Print help
+
+Global options:
+      --pid <PID>           Use the client with this process id
+      --character <NAME>    Use this character (case-insensitive)
+      --registry-dir <DIR>  Registry directory. Defaults to:
+                            %FRONTIER_CLIENT_API_REGISTRY%, or
+                            %LOCALAPPDATA%\frontier-client-api\registry
+      --groups <A,B>        Limit commands and events to these groups
+                            (comma separated)
+      --program <NAME>      Act as this paired program
+                            (default: the character's only paired program)
+      --controller <ID>     Stable writer identity; requires --program.
+                            A control claim persists privately across calls.
+      --pretty              Indent JSON output
+=== mcp
+Serve MCP tools for --program (or only --character)
+
+Usage: ghostprotocol mcp [OPTIONS]
+
+Options:
+      --reuse-connections  Opt in to retaining authenticated command pipes between calls; ordinary MCP opens fresh pipes by default
+      --meta               Serve three meta tools (find_commands, describe_command, call_command) instead of one tool per command
+  -h, --help               Print help
+
+Global options:
+      --pid <PID>           Use the client with this process id
+      --character <NAME>    Use this character (case-insensitive)
+      --registry-dir <DIR>  Registry directory. Defaults to:
+                            %FRONTIER_CLIENT_API_REGISTRY%, or
+                            %LOCALAPPDATA%\frontier-client-api\registry
+      --groups <A,B>        Limit commands and events to these groups
+                            (comma separated)
+      --program <NAME>      Act as this paired program
+                            (default: the character's only paired program)
+      --controller <ID>     Stable writer identity; requires --program.
+                            A control claim persists privately across calls.
+      --pretty              Indent JSON output
+=== control
+Manage writer ownership; observers stay concurrent
+
+Usage: ghostprotocol control [OPTIONS] <COMMAND>
+
+Commands:
+  status   Show the current writer without its capability
+  release  Release this controller's claim
+  claim    
+  renew    
+
+Options:
+  -h, --help  Print help
+
+Global options:
+      --pid <PID>           Use the client with this process id
+      --character <NAME>    Use this character (case-insensitive)
+      --registry-dir <DIR>  Registry directory. Defaults to:
+                            %FRONTIER_CLIENT_API_REGISTRY%, or
+                            %LOCALAPPDATA%\frontier-client-api\registry
+      --groups <A,B>        Limit commands and events to these groups
+                            (comma separated)
+      --program <NAME>      Act as this paired program
+                            (default: the character's only paired program)
+      --controller <ID>     Stable writer identity; requires --program.
+                            A control claim persists privately across calls.
+      --pretty              Indent JSON output
+=== control status
+Show the current writer without its capability
+
+Usage: ghostprotocol control status [OPTIONS]
+
+Options:
+  -h, --help  Print help
+
+Global options:
+      --pid <PID>           Use the client with this process id
+      --character <NAME>    Use this character (case-insensitive)
+      --registry-dir <DIR>  Registry directory. Defaults to:
+                            %FRONTIER_CLIENT_API_REGISTRY%, or
+                            %LOCALAPPDATA%\frontier-client-api\registry
+      --groups <A,B>        Limit commands and events to these groups
+                            (comma separated)
+      --program <NAME>      Act as this paired program
+                            (default: the character's only paired program)
+      --controller <ID>     Stable writer identity; requires --program.
+                            A control claim persists privately across calls.
+      --pretty              Indent JSON output
+=== control claim
+Usage: ghostprotocol control claim [OPTIONS]
+
+Options:
+      --seconds <seconds>  [default: 60]
+  -h, --help               Print help
+
+Global options:
+      --pid <PID>           Use the client with this process id
+      --character <NAME>    Use this character (case-insensitive)
+      --registry-dir <DIR>  Registry directory. Defaults to:
+                            %FRONTIER_CLIENT_API_REGISTRY%, or
+                            %LOCALAPPDATA%\frontier-client-api\registry
+      --groups <A,B>        Limit commands and events to these groups
+                            (comma separated)
+      --program <NAME>      Act as this paired program
+                            (default: the character's only paired program)
+      --controller <ID>     Stable writer identity; requires --program.
+                            A control claim persists privately across calls.
+      --pretty              Indent JSON output
+=== control renew
+Usage: ghostprotocol control renew [OPTIONS]
+
+Options:
+      --seconds <seconds>  [default: 60]
+  -h, --help               Print help
+
+Global options:
+      --pid <PID>           Use the client with this process id
+      --character <NAME>    Use this character (case-insensitive)
+      --registry-dir <DIR>  Registry directory. Defaults to:
+                            %FRONTIER_CLIENT_API_REGISTRY%, or
+                            %LOCALAPPDATA%\frontier-client-api\registry
+      --groups <A,B>        Limit commands and events to these groups
+                            (comma separated)
+      --program <NAME>      Act as this paired program
+                            (default: the character's only paired program)
+      --controller <ID>     Stable writer identity; requires --program.
+                            A control claim persists privately across calls.
+      --pretty              Indent JSON output
+=== control release
+Release this controller's claim
+
+Usage: ghostprotocol control release [OPTIONS]
+
+Options:
+  -h, --help  Print help
+
+Global options:
+      --pid <PID>           Use the client with this process id
+      --character <NAME>    Use this character (case-insensitive)
+      --registry-dir <DIR>  Registry directory. Defaults to:
+                            %FRONTIER_CLIENT_API_REGISTRY%, or
+                            %LOCALAPPDATA%\frontier-client-api\registry
+      --groups <A,B>        Limit commands and events to these groups
+                            (comma separated)
+      --program <NAME>      Act as this paired program
+                            (default: the character's only paired program)
+      --controller <ID>     Stable writer identity; requires --program.
+                            A control claim persists privately across calls.
+      --pretty              Indent JSON output

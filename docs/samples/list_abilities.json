@@ -1,0 +1,725 @@
+{
+ "modules": [
+  {
+   "abilities": [
+    {
+     "ability": "online",
+     "args": {
+      "module_id": 1000000480254,
+      "online": true
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "offline",
+     "args": {
+      "module_id": 1000000480254,
+      "online": false
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "already_offline",
+     "usable": false
+    },
+    {
+     "ability": "digital_chemistry_list_recipes",
+     "commands": [
+      "list_recipes"
+     ],
+     "usable": true
+    },
+    {
+     "ability": "digital_chemistry_preview",
+     "commands": [
+      "preview_recipe"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "digital_chemistry_start",
+     "commands": [
+      "start_job"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "digital_chemistry_list_jobs",
+     "commands": [
+      "list_industry"
+     ],
+     "usable": true
+    },
+    {
+     "ability": "digital_chemistry_discontinue",
+     "commands": [
+      "stop_job"
+     ],
+     "usable": true
+    },
+    {
+     "ability": "digital_chemistry_complete",
+     "commands": [
+      "collect_output"
+     ],
+     "usable": true
+    },
+    {
+     "ability": "digital_chemistry_jettison",
+     "commands": [
+      "jettison_industry_items"
+     ],
+     "usable": true
+    },
+    {
+     "ability": "digital_chemistry_pause",
+     "commands": [
+      "pause_job"
+     ],
+     "usable": true
+    },
+    {
+     "ability": "digital_chemistry_resume",
+     "commands": [
+      "resume_job"
+     ],
+     "usable": true
+    },
+    {
+     "ability": "digital_chemistry_stop",
+     "commands": [
+      "stop_job"
+     ],
+     "usable": true
+    }
+   ],
+   "active": false,
+   "auto_fire": null,
+   "carried_by": null,
+   "cooldown": false,
+   "fire_mode": "",
+   "module_id": 1000000480254,
+   "name": "Emergency Processor",
+   "online": false,
+   "slot_mode": "",
+   "type_id": 95486
+  },
+  {
+   "abilities": [
+    {
+     "ability": "online",
+     "args": {
+      "module_id": 1000000480255,
+      "online": true
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "offline",
+     "args": {
+      "module_id": 1000000480255,
+      "online": false
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "already_offline",
+     "usable": false
+    },
+    {
+     "ability": "digital_chemistry_list_recipes",
+     "commands": [
+      "list_recipes"
+     ],
+     "usable": true
+    },
+    {
+     "ability": "digital_chemistry_preview",
+     "commands": [
+      "preview_recipe"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "digital_chemistry_start",
+     "commands": [
+      "start_job"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "digital_chemistry_list_jobs",
+     "commands": [
+      "list_industry"
+     ],
+     "usable": true
+    },
+    {
+     "ability": "digital_chemistry_discontinue",
+     "commands": [
+      "stop_job"
+     ],
+     "usable": true
+    },
+    {
+     "ability": "digital_chemistry_complete",
+     "commands": [
+      "collect_output"
+     ],
+     "usable": true
+    },
+    {
+     "ability": "digital_chemistry_jettison",
+     "commands": [
+      "jettison_industry_items"
+     ],
+     "usable": true
+    },
+    {
+     "ability": "digital_chemistry_pause",
+     "commands": [
+      "pause_job"
+     ],
+     "usable": true
+    },
+    {
+     "ability": "digital_chemistry_resume",
+     "commands": [
+      "resume_job"
+     ],
+     "usable": true
+    },
+    {
+     "ability": "digital_chemistry_stop",
+     "commands": [
+      "stop_job"
+     ],
+     "usable": true
+    }
+   ],
+   "active": false,
+   "auto_fire": null,
+   "carried_by": null,
+   "cooldown": false,
+   "fire_mode": "",
+   "module_id": 1000000480255,
+   "name": "Emergency Printer",
+   "online": false,
+   "slot_mode": "",
+   "type_id": 95302
+  },
+  {
+   "abilities": [
+    {
+     "ability": "online",
+     "args": {
+      "module_id": 1000000480256,
+      "online": true
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "offline",
+     "args": {
+      "module_id": 1000000480256,
+      "online": false
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "already_offline",
+     "usable": false
+    }
+   ],
+   "active": false,
+   "auto_fire": null,
+   "carried_by": null,
+   "cooldown": false,
+   "fire_mode": "",
+   "module_id": 1000000480256,
+   "name": "CHISTA",
+   "online": false,
+   "slot_mode": "",
+   "type_id": 99274
+  },
+  {
+   "abilities": [
+    {
+     "ability": "online",
+     "args": {
+      "module_id": 1000000480257,
+      "online": true
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "offline",
+     "args": {
+      "module_id": 1000000480257,
+      "online": false
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "already_offline",
+     "usable": false
+    }
+   ],
+   "active": false,
+   "auto_fire": null,
+   "carried_by": null,
+   "cooldown": false,
+   "fire_mode": "",
+   "module_id": 1000000480257,
+   "name": "Hatch",
+   "online": false,
+   "slot_mode": "",
+   "type_id": 98838
+  },
+  {
+   "abilities": [
+    {
+     "ability": "online",
+     "args": {
+      "module_id": 1000000480258,
+      "online": true
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "offline",
+     "args": {
+      "module_id": 1000000480258,
+      "online": false
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "already_offline",
+     "usable": false
+    }
+   ],
+   "active": false,
+   "auto_fire": null,
+   "carried_by": null,
+   "cooldown": false,
+   "fire_mode": "",
+   "module_id": 1000000480258,
+   "name": "Headlight",
+   "online": false,
+   "slot_mode": "",
+   "type_id": 98614
+  },
+  {
+   "abilities": [
+    {
+     "ability": "online",
+     "args": {
+      "module_id": 1000000480259,
+      "online": true
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "offline",
+     "args": {
+      "module_id": 1000000480259,
+      "online": false
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "already_offline",
+     "usable": false
+    }
+   ],
+   "active": false,
+   "auto_fire": null,
+   "carried_by": null,
+   "cooldown": false,
+   "fire_mode": "",
+   "module_id": 1000000480259,
+   "name": "Headlight",
+   "online": false,
+   "slot_mode": "",
+   "type_id": 98614
+  },
+  {
+   "abilities": [
+    {
+     "ability": "online",
+     "args": {
+      "module_id": 1000000480260,
+      "online": true
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "offline",
+     "args": {
+      "module_id": 1000000480260,
+      "online": false
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "already_offline",
+     "usable": false
+    },
+    {
+     "ability": "activate_effect",
+     "commands": [
+      "fire_weapon",
+      "start_mining"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "deactivate_effect",
+     "commands": [
+      "stop_weapon",
+      "stop_mining"
+     ],
+     "reason": "not_active",
+     "usable": false
+    },
+    {
+     "ability": "reload",
+     "commands": [
+      "load_charge"
+     ],
+     "usable": true
+    },
+    {
+     "ability": "unload",
+     "commands": [
+      "unload_charge"
+     ],
+     "reason": "empty",
+     "usable": false
+    }
+   ],
+   "active": false,
+   "auto_fire": null,
+   "carried_by": null,
+   "cooldown": false,
+   "fire_mode": "beam",
+   "module_id": 1000000480260,
+   "name": "Cutting Laser",
+   "online": false,
+   "slot_mode": "skill_shot",
+   "type_id": 95317
+  },
+  {
+   "abilities": [
+    {
+     "ability": "online",
+     "args": {
+      "module_id": 1000000480261,
+      "online": true
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "offline",
+     "args": {
+      "module_id": 1000000480261,
+      "online": false
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "already_offline",
+     "usable": false
+    },
+    {
+     "ability": "activate_effect",
+     "commands": [
+      "activate_module"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "deactivate_effect",
+     "commands": [
+      "deactivate_module"
+     ],
+     "reason": "not_active",
+     "usable": false
+    }
+   ],
+   "active": false,
+   "auto_fire": null,
+   "carried_by": null,
+   "cooldown": false,
+   "fire_mode": "",
+   "module_id": 1000000480261,
+   "name": "Headlight Controller",
+   "online": false,
+   "slot_mode": "",
+   "type_id": 98613
+  },
+  {
+   "abilities": [
+    {
+     "ability": "online",
+     "args": {
+      "module_id": 1000000480262,
+      "online": true
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "offline",
+     "args": {
+      "module_id": 1000000480262,
+      "online": false
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "already_offline",
+     "usable": false
+    }
+   ],
+   "active": false,
+   "auto_fire": null,
+   "carried_by": null,
+   "cooldown": false,
+   "fire_mode": "",
+   "module_id": 1000000480262,
+   "name": "Capacitor",
+   "online": false,
+   "slot_mode": "",
+   "type_id": 95325
+  },
+  {
+   "abilities": [
+    {
+     "ability": "online",
+     "args": {
+      "module_id": 1000000480263,
+      "online": true
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "already_online",
+     "usable": false
+    },
+    {
+     "ability": "offline",
+     "args": {
+      "module_id": 1000000480263,
+      "online": false
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "usable": true
+    }
+   ],
+   "active": false,
+   "auto_fire": null,
+   "carried_by": null,
+   "cooldown": false,
+   "fire_mode": "",
+   "module_id": 1000000480263,
+   "name": "Fuel Bay",
+   "online": true,
+   "slot_mode": "",
+   "type_id": 95324
+  },
+  {
+   "abilities": [
+    {
+     "ability": "online",
+     "args": {
+      "module_id": 1000000480264,
+      "online": true
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "offline",
+     "args": {
+      "module_id": 1000000480264,
+      "online": false
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "already_offline",
+     "usable": false
+    },
+    {
+     "ability": "take_command",
+     "commands": [],
+     "reason": "no_command",
+     "usable": false
+    }
+   ],
+   "active": false,
+   "auto_fire": null,
+   "carried_by": null,
+   "cooldown": false,
+   "fire_mode": "",
+   "module_id": 1000000480264,
+   "name": "Command Pod",
+   "online": false,
+   "slot_mode": "",
+   "type_id": 95323
+  },
+  {
+   "abilities": [
+    {
+     "ability": "online",
+     "args": {
+      "module_id": 1000000480265,
+      "online": true
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "offline",
+     "args": {
+      "module_id": 1000000480265,
+      "online": false
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "already_offline",
+     "usable": false
+    }
+   ],
+   "active": false,
+   "auto_fire": null,
+   "carried_by": null,
+   "cooldown": false,
+   "fire_mode": "",
+   "module_id": 1000000480265,
+   "name": "Emergency Generator",
+   "online": false,
+   "slot_mode": "",
+   "type_id": 95318
+  },
+  {
+   "abilities": [],
+   "active": false,
+   "auto_fire": null,
+   "carried_by": null,
+   "cooldown": false,
+   "fire_mode": "",
+   "module_id": 1000000480266,
+   "name": "Cargo Blister",
+   "online": true,
+   "slot_mode": "",
+   "type_id": 95315
+  },
+  {
+   "abilities": [
+    {
+     "ability": "online",
+     "args": {
+      "module_id": 1000000480267,
+      "online": true
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "ship_powered_off",
+     "usable": false
+    },
+    {
+     "ability": "offline",
+     "args": {
+      "module_id": 1000000480267,
+      "online": false
+     },
+     "commands": [
+      "set_module_online"
+     ],
+     "reason": "already_offline",
+     "usable": false
+    },
+    {
+     "ability": "set_ammo_type",
+     "commands": [
+      "get_room_ammo",
+      "set_room_ammo"
+     ],
+     "usable": true
+    },
+    {
+     "ability": "load_turret",
+     "commands": [
+      "load_turret_from_rack"
+     ],
+     "usable": true
+    }
+   ],
+   "active": false,
+   "auto_fire": null,
+   "carried_by": null,
+   "cooldown": false,
+   "fire_mode": "",
+   "module_id": 1000000480267,
+   "name": "Handling Room",
+   "online": false,
+   "slot_mode": "",
+   "type_id": 95303
+  }
+ ],
+ "ship_powered": false
+}

@@ -1,0 +1,24 @@
+{
+ "containers": [
+  {
+   "capacity": 12.3,
+   "container_id": 1000000480266,
+   "dedicated": false,
+   "free": 10.3,
+   "name": "Cargo Blister #E4APA",
+   "used": 2.0
+  }
+ ],
+ "items": [
+  {
+   "container_id": 1000000480266,
+   "is_fuel": false,
+   "item_id": 1000000480270,
+   "quantity": 1,
+   "type_id": 99294,
+   "type_name": "Chipped Lens",
+   "unit": "units",
+   "volume": 2.0
+  }
+ ]
+}

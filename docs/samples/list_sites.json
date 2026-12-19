@@ -1,0 +1,71 @@
+{
+ "count": 13,
+ "sites": [
+  {
+   "distance": 473946624.72022814,
+   "kind": "Wreck, Ruin & Debris",
+   "site_id": "9223372036854752042"
+  },
+  {
+   "distance": 473958638.61904335,
+   "kind": "Wreck, Ruin & Debris",
+   "site_id": "9223372036840183120"
+  },
+  {
+   "distance": 474006262.77115375,
+   "kind": "Wreck, Ruin & Debris",
+   "site_id": "9223372036835589372"
+  },
+  {
+   "distance": 474219116.0846707,
+   "kind": "Wreck, Ruin & Debris",
+   "site_id": "9223372036837316702"
+  },
+  {
+   "distance": 11481645608.403294,
+   "kind": "Wreck, Ruin & Debris",
+   "site_id": "9223372036834517488"
+  },
+  {
+   "distance": 12246094595.289888,
+   "kind": "Wreck, Ruin & Debris",
+   "site_id": "9223372036850157951"
+  },
+  {
+   "distance": 12246098607.03265,
+   "kind": "Wreck, Ruin & Debris",
+   "site_id": "9223372036823345101"
+  },
+  {
+   "distance": 12246108474.958675,
+   "kind": "Wreck, Ruin & Debris",
+   "site_id": "9223372036844266082"
+  },
+  {
+   "distance": 12246142861.577713,
+   "kind": "Wreck, Ruin & Debris",
+   "site_id": "9223372036842074133"
+  },
+  {
+   "distance": 12517080190.928553,
+   "kind": "Wreck, Ruin & Debris",
+   "site_id": "9223372036850781516"
+  },
+  {
+   "distance": 12517093104.221485,
+   "kind": "Wreck, Ruin & Debris",
+   "site_id": "9223372036845540575"
+  },
+  {
+   "distance": 12517134259.39283,
+   "kind": "Wreck, Ruin & Debris",
+   "site_id": "9223372036822764470"
+  },
+  {
+   "distance": 464236894978.509,
+   "kind": "Crude Rift",
+   "site_id": "9223372036823548690"
+  }
+ ],
+ "solar_system_id": 30000001
+}

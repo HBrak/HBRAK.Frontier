@@ -1,0 +1,46 @@
+{
+ "armor": 0.0,
+ "armor_max": 0.0,
+ "berth_host_id": null,
+ "capacitor": 0.0,
+ "capacitor_capacity": 0.0,
+ "cargo_capacity": 12.3,
+ "cargo_used": 2.0,
+ "docked_point_id": null,
+ "engine_output": 0.0,
+ "engine_output_max": 0.0,
+ "fuel": 499.4584,
+ "fuel_burn_per_minute": null,
+ "fuel_capacity": 499.4584,
+ "fuel_energy_rating": 21.0,
+ "fuel_minutes_left": null,
+ "fuel_offline": 0.0,
+ "fuel_offline_capacity": 0.0,
+ "fuel_tanks": [
+  {
+   "capacity": 499.0,
+   "fuel": 499.0,
+   "module_id": 1000000480263,
+   "online": true,
+   "type_id": 95324
+  }
+ ],
+ "hull_damage": 0.0,
+ "hull_hp": 2100.0,
+ "power_load": 0.0,
+ "power_output": 0.0,
+ "scrambler": {
+  "ball_id": "9223372036833170320",
+  "distance": 6074.709266705785,
+  "position": [
+   1000.0,
+   2000.0,
+   3000.0
+  ]
+ },
+ "shield": 0.0,
+ "shield_max": 0.0,
+ "warp_burn_per_second": 0.5,
+ "warp_scrambled": true,
+ "warping": false
+}

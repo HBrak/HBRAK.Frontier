@@ -1,0 +1,13 @@
+# Tier 2: the ship must be able to move. Nothing is wanted here: the Wilderness ship has an Engine and 2 Thrusters (78 m/s).
+version: 1
+id: get-moving
+title: Get the ship moving
+enter: []
+stock: []
+blueprints: {}
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: can_fly }
+keep:
+  - { check: can_fly }
+help: "Switch on main power and see if the ship gets a top speed. If not, it needs thrust: look for a loose section with engines to merge, or an engine or thruster."

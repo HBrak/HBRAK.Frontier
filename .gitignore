@@ -416,3 +416,9 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# HBRAK.Frontier
+ghost-catalog.json
+logs/
+data/
+config/*.local.yaml

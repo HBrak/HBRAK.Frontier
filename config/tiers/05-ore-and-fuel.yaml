@@ -1,0 +1,27 @@
+# Tier 5: dock supply, Slingshot and scouting; fuel from Bitumen. Stock values come from the live recipes.
+version: 1
+id: ore-and-fuel
+title: Ore and fuel
+enter: []
+stock:
+  - { id: oxidiser, item: Oxidiser, measure: cargo, minimum: 20, target: 100, priority: 10 }
+  - { id: salve, item: Thermal Salve, measure: cargo, minimum: 2, target: 5, priority: 20 }
+blueprints:
+  ship:
+    modules:
+      - { item: Displacement Shield, count: 1 }
+      - { item: { name: Anchor, type_id: 99419 }, count: 1 }
+errands:
+  - { name: dock_supply, optional: true, done_when: [ { check: module_fitted, item: Displacement Shield } ] }
+  - { name: slingshot, optional: true, done_when: [ { check: can_cast } ] }
+  - { name: scout, optional: false, done_when: [ { check: source_known, any_of: [Bitumen, Floe] }, { check: source_known, any_of: [Inkstone, Fieldstone, Clinker, Basalt] } ] }
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: can_mine }
+  - { check: stock, item: D-Fuel, at_least: 1000, measure: tank_and_cargo }
+  - { check: source_known, any_of: [Bitumen, Floe] }
+keep:
+  - { check: module_fitted, group: Extractor }
+  - { check: module_fitted, item: Emergency Processor }
+  - { check: module_fitted, item: Emergency Printer }
+help: Mine an approved rock and refine it; add a place under mining.places in config/automation.yaml if none is approved.

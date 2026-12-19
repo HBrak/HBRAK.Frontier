@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\HBRAK.Frontier.Domain\HBRAK.Frontier.Domain.csproj" />
+    <ProjectReference Include="..\..\src\HBRAK.Frontier.Ghost\HBRAK.Frontier.Ghost.csproj" />
+    <ProjectReference Include="..\..\src\HBRAK.Frontier.Automation\HBRAK.Frontier.Automation.csproj" />
+    <ProjectReference Include="..\..\src\HBRAK.Frontier.App\HBRAK.Frontier.App.csproj" />
+    <ProjectReference Include="..\HBRAK.Frontier.Testing\HBRAK.Frontier.Testing.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\..\docs\samples\**\*" Link="samples\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

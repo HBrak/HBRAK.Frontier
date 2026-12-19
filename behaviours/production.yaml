@@ -1,0 +1,15 @@
+version: 1
+id: production
+root:
+  id: main
+  type: sequence
+  comment: One Ready plan step in one facility (spec 14); each action verifies by reading.
+  children:
+    - { id: preview, type: action, name: preview }
+    - { id: check-preview, type: action, name: check_preview }
+    - { id: start-job, type: action, name: start_job }
+    - { id: verify-started, type: action, name: verify_started }
+    - { id: wait-ready, type: action, name: wait_ready }
+    - { id: collect, type: action, name: collect }
+    - { id: verify-collected, type: action, name: verify_collected }
+layout: {}

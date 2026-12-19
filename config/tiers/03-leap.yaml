@@ -1,0 +1,19 @@
+# Tier 3: the Leap. Shade, 12 Bloom (two chunks), print and fit 2 Leap Boosters. A Supply Dock hands them out as well.
+version: 1
+id: leap
+title: Leap
+enter: []
+stock: []
+blueprints:
+  ship:
+    modules:
+      - { item: Leap, count: 1, online: true }
+      - { item: Leap Booster, count: 2, online: true }
+errands:
+  - { name: dock_supply, optional: true, done_when: [ { check: can_leap } ] }
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: can_leap }
+keep:
+  - { check: module_fitted, item: Leap Booster }
+help: The Leap needs two printed Leap Boosters (12 Bloom, mined from the shade). Mine and print them, or dock at a Supply Dock, which hands out the Leap and the Boosters.

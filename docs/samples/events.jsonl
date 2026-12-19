@@ -1,0 +1,2 @@
+{"event":"object_removed","time":1797451033.1410537,"payload":{"ball_id":"9223372036821346413","type_id":95748,"type_name":""}}
+{"event":"object_added","time":1797451037.1470084,"payload":{"ball_id":"9223372036821346413","category_name":"Ship","distance":84752.8352622568,"group_name":"Modular","item_id":0,"owner_id":0,"type_id":95748,"type_name":""}}

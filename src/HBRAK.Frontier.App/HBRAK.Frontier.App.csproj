@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>hbrak-frontier</AssemblyName>
+    <RootNamespace>HBRAK.Frontier.App</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Discord.Net.WebSocket" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Ui\wwwroot\*" LogicalName="wwwroot/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\HBRAK.Frontier.Domain\HBRAK.Frontier.Domain.csproj" />
+    <ProjectReference Include="..\HBRAK.Frontier.Ghost\HBRAK.Frontier.Ghost.csproj" />
+    <ProjectReference Include="..\HBRAK.Frontier.Automation\HBRAK.Frontier.Automation.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="..\..\config\**\*" Link="config\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\behaviours\**\*" Link="behaviours\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="HBRAK.Frontier.Tests" />
+  </ItemGroup>
+</Project>

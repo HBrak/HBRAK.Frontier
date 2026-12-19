@@ -1,0 +1,21 @@
+# Tier 9: the Emergency Assembler (128 m3 item, needs no Heating Elements), then the fit of a miner.
+# Fit "miner": two Cutting Lasers (13 m3 a cycle each; no better ore laser exists), a Structural Brace (+375 hull), the repair unit.
+version: 1
+id: assembler
+title: The Assembler
+enter: []
+stock: []
+blueprints:
+  ship:
+    modules:
+      - { item: { name: Emergency Assembler, type_id: 99663 }, count: 1, online: true }
+      - { item: Cutting Laser, count: 2, online: true }
+      - { item: { name: Section Repair Unit (SRU), type_id: 95316 }, count: 1, online: true }
+      - { item: Structural Brace, count: 1 }
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: facility, item: Emergency Assembler }
+  - { check: module_fitted, item: Cutting Laser, count: 2 }
+keep:
+  - { check: module_fitted, item: Emergency Assembler, role: any }
+help: The Emergency Assembler needs 4,000 plates, 100 Signal Wiring, 15 Girders, 8 t of hard mineral (Olivine or Silica) and 9 Control Frames, and 128 m3 free in the hold to collect it.
