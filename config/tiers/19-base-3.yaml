@@ -1,0 +1,21 @@
+# Tier 19: storage in the base's big Section: 20 Cargo Blisters, +246 m3 in 40 of its 253 cells. The rest stays free for the big machines.
+version: 1
+id: base-3
+title: "Base 3: storage"
+enter: []
+stock: []
+blueprints:
+  ship:
+    modules:
+      - { item: { name: Cargo Blister, type_id: 95315 }, count: 20, in: { name: Exclave Utility Section 01v10, type_id: 99408 } }
+      - { item: Cutting Laser, count: 2, online: true }
+      - { item: Cast Torch, count: 2, online: true }
+      - { item: { name: Section Repair Unit (SRU), type_id: 95316 }, count: 1, online: true }
+      - { item: Structural Brace, count: 1 }
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: module_fitted, item: { name: Cargo Blister, type_id: 95315 }, count: 38, role: any }
+keep:
+  - { check: module_fitted, item: { name: Cargo Blister, type_id: 95315 }, count: 38, role: any }
+  - { check: assembly, role: base }
+help: Each Cargo Blister needs 212 plates and 4,155 kg of Silica or Feldspar.

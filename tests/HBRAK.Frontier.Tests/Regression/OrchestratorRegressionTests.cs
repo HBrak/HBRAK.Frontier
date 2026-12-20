@@ -30,6 +30,17 @@ public class OrchestratorRegressionTests
         rig.Ghost.StartAttack(npc);
     }
 
+    [Fact]
+    public async Task Before_the_first_job_the_game_is_asked_which_stacks_are_good_enough_for_it()
+    {
+        var rig = await RunningAsync();
+        using var _ = rig;
+        await rig.WaitWorldAsync(() => rig.Ghost.Calls.Any(c => c.Command == "start_job"), "a job starts", 120);
+        var calls = rig.Ghost.Calls.ToList();
+        int at = calls.FindIndex(c => c.Command == "start_job");
+        Assert.Contains(calls.Take(at), c => c.Command == "list_recipes" && c.Arguments?["recipe_id"]?.ToString() == calls[at].Arguments!["recipe_id"]!.ToString());
+    }
+
     // ---------------------------------------------------------------- 1
 
     [Fact]

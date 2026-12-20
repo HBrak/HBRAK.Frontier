@@ -11,7 +11,7 @@ namespace HBRAK.Frontier.Tests.Spec15;
 [Collection("ui")]
 public class OrchestratorTests
 {
-    private static string Lower(string y) => y.Replace("minimum: 1000 ", "minimum: 200 ").Replace("target: 2500 ", "target: 1000 ");   // the numbers of spec 09, case 2
+    private static string Lower(string y) => y.Replace("minimum: 1000 ", "minimum: 200 ").Replace("refuel_below_kg: 1000", "refuel_below_kg: 300").Replace("target: 2500 ", "target: 1000 ");   // the numbers of spec 09, case 2
 
     private static async Task<UiRig> AutoAsync(Action<UiRig>? world = null, bool lower = false, bool go = true)
     {

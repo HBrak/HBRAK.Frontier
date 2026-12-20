@@ -123,11 +123,23 @@ public class PilotTests
     }
 
     [Fact]
+    public async Task A_trip_too_short_for_a_cast_is_leapt_in_legs_and_the_next_one_does_not_plot_again()
+    {
+        using var rig = new PilotRig().Ready();
+        rig.Ghost.World.CastArrivalChance = 0.0;                                    // live 2026-12-19: 0 at 177 and at 535 km, again and again
+        var target = rig.Ahead(300_000);
+        var result = await rig.Drive(rig.Pilot.GoAsync(target, 2_000, rig.Travel(), default), 0.5);
+        Assert.True(result.Arrived, result.Code + " " + result.Message);
+        Assert.Equal(0, rig.Count("cast_commit"));
+        Assert.InRange(rig.Count("cast_plot"), 1, 3);
+    }
+
+    [Fact]
     public async Task P10_floor_no_cast_is_committed_below_the_arrival_floor()
     {
         using var rig = new PilotRig().Ready();
         rig.Ghost.World.CastArrivalChance = 0.0;                                    // near a rock the quote was 0.0 and a commit broke 99 % short
-        var result = await rig.Drive(rig.Pilot.GoAsync(rig.Ahead(150_000), 100, rig.Travel(), default), 0.5);
+        var result = await rig.Drive(rig.Pilot.GoAsync(rig.Ahead(5_000_000), 100, rig.Travel(), default), 0.5);
         Assert.False(result.Arrived);
         Assert.Equal("arrival_low", result.Code);
         Assert.Equal(0, rig.Count("cast_commit"));
@@ -140,7 +152,7 @@ public class PilotTests
     {
         using var low = new PilotRig().Ready();
         low.Ghost.World.CastArrivalChance = 0.949;
-        Assert.False((await low.Drive(low.Pilot.GoAsync(low.Ahead(150_000), 100, low.Travel(), default), 0.5)).Arrived);
+        Assert.False((await low.Drive(low.Pilot.GoAsync(low.Ahead(5_000_000), 100, low.Travel(), default), 0.5)).Arrived);
         Assert.Equal(0, low.Count("cast_commit"));
         using var ok = new PilotRig().Ready();
         ok.Ghost.World.CastArrivalChance = 0.95;
@@ -211,6 +223,18 @@ public class PilotTests
     }
 
     // ---------------------------------------------------------------- unstick
+
+    [Theory]
+    [InlineData(60_000)]        // a Leap
+    [InlineData(9_000)]         // a flight
+    public async Task A_locked_stick_is_freed_before_a_leap_or_a_flight_too(double metres)
+    {
+        using var rig = new PilotRig().Ready();
+        rig.Ghost.World.InputSuppressed = true;
+        var result = await rig.Drive(rig.Pilot.GoAsync(rig.Ahead(metres), 2_000, rig.Travel(), default), 0.5);
+        Assert.True(result.Arrived, result.Code + ": " + result.Message);
+        Assert.False(rig.Ghost.World.InputSuppressed);
+    }
 
     [Fact]
     public async Task P10_unstick_runs_when_input_is_suppressed_before_the_cast_and_ends_with_the_zero_stick()

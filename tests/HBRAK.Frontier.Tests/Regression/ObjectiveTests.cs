@@ -84,13 +84,36 @@ public class ObjectiveTests
         Assert.Equal(("up", 3, -1, 0), ((string)call["facing"]!, (int)call["x"]!, (int)call["y"]!, (int)call["quarter_turns"]!));
     }
 
-    [Fact]
-    public async Task A_taken_spot_leads_to_the_next_one_and_the_job_ends()
+    [Theory]
+    [InlineData("no_fit")]
+    [InlineData("Blocked by another Section")]
+    public async Task A_taken_spot_leads_to_the_next_one_and_the_job_ends(string reason)
     {
-        var (rig, job, need) = Torch(i => i == 0 ? No("no_fit") : Reply("""{"fitted":true}"""));
+        var (rig, job, need) = Torch(i => i == 0 ? No(reason) : Reply("""{"fitted":true}"""));
         using var _ = rig;
         Assert.Equal(JobOutcome.Done, (await rig.Drive(job.RunAsync(need, default), 0.5)).Outcome);
         Assert.Equal(2, rig.Ghost.Calls.Count(c => c.Command == "install_exterior_module"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_full_hull_asks_the_user_once_and_takes_nothing_off_without_a_yes(bool yes)
+    {
+        var (rig, _, need) = Torch(_ => Reply("{}"));
+        using var __ = rig;
+        int asked = 0; bool off = false, fitted = false;
+        const string Torch1 = """{"module_id":1,"type_id":99221,"type_name":"Cast Torch","online":true,"placement":{"section_id":7,"x":-1,"y":-1,"level":0,"facing":"up","quarter_turns":0}}""";
+        const string Light = """,{"module_id":9,"type_id":5,"type_name":"Headlight","online":false,"placement":{"section_id":7,"x":5,"y":5,"level":0,"facing":"up","quarter_turns":0}}""";
+        rig.Ghost.Override("list_modules", _ => Reply("{\"modules\":[" + Torch1 + (off ? "" : Light) + (fitted ? """,{"module_id":2,"type_id":99221,"type_name":"Cast Torch","online":false}""" : "") + "]}"));
+        rig.Ghost.Override("uninstall_module", _ => { off = true; return Reply("""{"fitted":true,"pending":true}"""); });
+        rig.Ghost.Override("install_exterior_module", _ => { if (!off) return No("Too many exterior Modules: at most 15"); fitted = true; return Reply("{}"); });
+        var job = new FittingJob(rig.ClientWith(new StubBroker { Handler = _ => { asked++; return Task.FromResult(yes); } }), rig.Time);
+        var r = await rig.Drive(job.RunAsync(need, default), 0.5);
+        Assert.Equal(yes ? "installed" : "hull_full", r.Code);
+        Assert.Equal(yes, off);
+        if (!yes) await rig.Drive(job.RunAsync(need, default), 0.5);
+        Assert.Equal(1, asked);
     }
 
     [Fact]

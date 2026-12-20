@@ -116,6 +116,23 @@ public class ControlLeaseTests
         Assert.False(lease.IsHeld);
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]      // somebody else holds it
+    public async Task After_a_silent_game_the_own_claim_is_taken_up_again(bool own, bool held)
+    {
+        var t = new FakeTimeProvider(new DateTimeOffset(2026, 12, 16, 12, 0, 0, TimeSpan.Zero));
+        var stub = new ControlStub();
+        await using var lease = new ControlLease(stub, t, "c1");
+        Assert.True(await lease.ClaimAsync(default));
+        stub.Control = _ => ScriptedTransport.Fail(GhostOutcome.NoClient, "no_client", "silent", "{}");
+        await Pass(t, 60);
+        await WaitFor(() => !lease.IsHeld);
+        stub.Control = verb => verb == ControlVerb.Renew && own ? ScriptedTransport.Ok("{}") : ScriptedTransport.Fail(GhostOutcome.GameRefused, "control_busy", "busy", "{}");
+        Assert.Equal(held, await lease.ClaimAsync(default));
+        Assert.Equal(held, lease.IsHeld);
+    }
+
     [Fact]
     public async Task C04_9_FailingToRenewForFiftySecondsLosesTheLease()
     {

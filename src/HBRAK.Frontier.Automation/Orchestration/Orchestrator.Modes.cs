@@ -284,6 +284,8 @@ public sealed partial class Orchestrator
             case ManualKind.Home:
             {
                 if (_pilot is null) return JobReport.Of(JobOutcome.Refused, "no_pilot", "Flying is not available in this version.");
+                if (_assets.All.Any(x => x.Role == "base" && x.Home && x.SolarSystemId != w.Ship.SolarSystemId))
+                    return JobReport.Of(JobOutcome.Refused, "other_system", "Home is in another system, and the app cannot fly between systems yet.");
                 var b = _assets.Base(w.Ship.SolarSystemId);
                 var target = b?.Position ?? (_places.LastSafeRest is { } r && r.SolarSystemId == w.Ship.SolarSystemId ? r.Position : (Vec3?)null);
                 if (target is not { } p) return JobReport.Of(JobOutcome.Refused, "no_home", "There is no base and no safe place known to go back to.");
@@ -414,7 +416,7 @@ public sealed partial class Orchestrator
                 var j = f.Job!;
                 string name = w.Recipes.FirstOrDefault(r => r.RecipeId == j.RecipeId)?.Name ?? "a job";
                 return new AlongsideItem((w.Recipes.FirstOrDefault(r => r.RecipeId == j.RecipeId)?.Kind == RecipeKind.Print ? "Making " : "Refining ") + name, j.RunsDone, j.Runs, "runs",
-                    j.SecondsLeft is double s ? now + TimeSpan.FromSeconds(s) : null);
+                    j.State != FacilityJobState.Paused && j.SecondsLeft is double s ? now + TimeSpan.FromSeconds(s) : null);
             }).ToList();
         b.SetAlongside(along);
     }
@@ -424,11 +426,13 @@ public sealed partial class Orchestrator
         if (Board is not { } b) return;
         try
         {
-            var planned = Planner.Build(new PlannerInput(w, _config, tier.Goals, tier.Limits, _state.ActiveGoals, _state.YieldFactors));
+            var planned = Planner.Build(new PlannerInput(w, _config, tier.Goals, tier.Limits, _state.ActiveGoals, _state.YieldFactors) { KnownOres = ResourceLocator.KnownOres(_places.All, w.Ship.SolarSystemId) });
             var next = NextStepPicker.Pick(tier, planned.Plan, new List<SourceOption>());
             string title = _config.Tiers.FirstOrDefault(t => t.Id == tier.TierId)?.Title ?? tier.TierId;
             string head = $"Tier {tier.TierId}: ";
             string text = next.Text.StartsWith(head, StringComparison.Ordinal) ? next.Text[head.Length..] : next.Text;
+            if (next.Kind == NextStepKind.AskUser && tier.Requests.Count == 0 && _config.Mining.Mode == PlaceMode.Rules && text.Contains("Please obtain it yourself", StringComparison.Ordinal))
+                text = "find and mine " + string.Join(", ", planned.Plan.Acquisitions.Where(a => !a.SourceKnown).Select(a => Name(w, a.TypeId)).Distinct());     // the app's own work
             if (next.Kind is NextStepKind.Done or NextStepKind.Wait && text.Length == 0) { b.SetAutoNext([]); return; }
             b.SetAutoNext([new AutoNextItem(char.ToUpperInvariant(text[0]) + text[1..], title)]);
         }

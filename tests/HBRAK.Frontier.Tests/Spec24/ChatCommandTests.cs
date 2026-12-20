@@ -25,6 +25,7 @@ public class ChatCommandTests
         public Task<ApiResult> AutoAsync(bool on) => N("auto " + on);
         public Task<ApiResult> RunQueueAsync() => N("run");
         public Task<ApiResult> StopAsync() => N("stop");
+        public Task<ApiResult> FleeAsync() => N("flee");
         public Task<ApiResult> ParkAsync() => N("park");
         public Task<ApiResult> TakeOverAsync() => N("takeover");
         public Task<ApiResult> ResumeAsync() => N("resume");

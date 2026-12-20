@@ -41,6 +41,18 @@ public sealed class SnapshotLiveFacts : ILiveFacts
         lock (_lock) return _installed.Contains(moduleId);
     }
 
+    private long? _baseBall;
+    private (long Section, long Connector)? _baseJoint;
+    /// <summary>Set by the visit to the base right before it merges or detaches, and taken back after it.</summary>
+    public void MarkBase(long? ball) { lock (_lock) _baseBall = ball; }
+    public void MarkBaseJoint(long? section, long connector) { lock (_lock) _baseJoint = section is { } s ? (s, connector) : null; }
+    private HashSet<long> _waste = [];
+    /// <summary>Set right before the by-products go overboard, and emptied after it.</summary>
+    public void MarkWaste(IEnumerable<long> items) { lock (_lock) _waste = items.ToHashSet(); }
+    public bool IsWaste(long itemId) { lock (_lock) return _waste.Contains(itemId); }
+    public bool IsOwnBase(long ballId) { lock (_lock) return _baseBall == ballId; }
+    public bool IsOwnBaseJoint(long sectionId, long connectorId) { lock (_lock) return _baseJoint == (sectionId, connectorId); }
+
     public bool IsRepairer(long moduleId) => _state.Repairers.Contains(moduleId);
 
     public bool IsRemedy(long itemId) => _state.Remedies.Contains(itemId);

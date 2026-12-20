@@ -8,7 +8,7 @@ namespace HBRAK.Frontier.App.Discord;
 public interface ITierMemory { string? Get(); void Set(string tierId); }
 
 /// <summary>What the buttons of attack, start and idle messages do (keys T, S, P, R of the console).</summary>
-public sealed record DiscordCommands(Action TakeOver, Func<Task> Stop, Action Park, Action Resume);
+public sealed record DiscordCommands(Action TakeOver, Func<Task> Stop, Action Park, Action Resume) { public Action Flee { get; init; } = () => { }; }
 
 /// <summary>Turns user events into messages: what is sent, what is put together, how often. Never waits for Discord; never throws into the caller.</summary>
 public sealed class DiscordNotifier
@@ -70,6 +70,7 @@ public sealed class DiscordNotifier
 
     private IReadOnlyList<DiscordButton> Cmd(params (string Key, string Label, bool Danger)[] b)
         => b.Select(x => new DiscordButton($"c:{_token}:{x.Key}", x.Label, x.Danger)).ToList();
+    private IReadOnlyList<DiscordButton> FleeButton => Cmd(("F", "Flee now", true), ("T", "Take over", false));
     private IReadOnlyList<DiscordButton> ParkButton => Cmd(("P", "Park and stop", false));
 
     public void OnEvent(UserEvent e)
@@ -96,16 +97,17 @@ public sealed class DiscordNotifier
                 { bool first; lock (_lock) first = _tribeTold.Add(m.Name); if (first) Routine((string.IsNullOrWhiteSpace(m.Name) ? "A member" : DiscordText.Plain(m.Name)) + " of your tribe attacked: no friend any more.", Kind.Routine); break; }
             case SearchFinished s:
                 Routine(s.Found ? "Found " + DiscordText.Plain(s.What) + (s.Detail is null ? "." : ", " + DiscordText.Plain(s.Detail)) : "Search for " + DiscordText.Plain(s.What) + " ended: " + DiscordText.Plain(s.Detail ?? "nothing found") + ".", Kind.Routine); break;
+            case Activity a: Doing(a.Text, a.EndsAt); break;
             case BaseEvent b: Routine(DiscordText.Plain(b.Text, 200), Kind.Routine); break;
             case ProblemOpened p: ProblemOpened(p); break;
             case ProblemClosed c: lock (_lock) { if (_problems.Remove(c.Key, out var pr)) pr.Timer?.Dispose(); } break;
             case PlayerNear n:
-                Routine(Lines(
+                Urgent(Lines(
                     n.AggressiveBefore ? "Another player is near, and they were aggressive before: leaving." : "Another player is near.",
                     "Pilot: " + (n.Name.Length > 0 ? n.Name : "unknown"),
                     "Distance: " + (n.DistanceM / 1000).ToString("0", CultureInfo.InvariantCulture) + " km",
                     n.Ship.Length > 0 ? "Ship: " + n.Ship : "",
-                    n.AggressiveBefore ? "" : "I check every second and leave at once if they target or attack you."), Kind.Routine);
+                    n.AggressiveBefore ? "" : "I check every second and leave at once if they target or attack you."), n.AggressiveBefore ? [] : FleeButton);
                 break;
             case SafetyNote sn: Routine(Lines(sn.Text.Split('\n')), Kind.Routine); break;
             case ConnectionLost c: Routine(DiscordText.Plain(c.Text, 200), Kind.Routine); break;
@@ -118,6 +120,23 @@ public sealed class DiscordNotifier
     }
 
     // ---------------------------------------------------------------- routing
+
+    private const int ActivityCap = 10;
+    private readonly Dictionary<string, DateTimeOffset> _doing = new(StringComparer.Ordinal);
+
+    /// <summary>What the app is doing now: the same line not again within 30 minutes, ten an hour, none in the quiet hours, and never so many that the rest is held back.</summary>
+    private void Doing(string text, DateTimeOffset? endsAt = null)
+    {
+        lock (_lock)
+        {
+            var now = Now;
+            foreach (var old in _doing.Where(d => now - d.Value > TimeSpan.FromHours(1)).Select(d => d.Key).ToList()) _doing.Remove(old);
+            if (_quiet is not null && _quiet.IsQuiet(Local) || _doing.Count >= ActivityCap || _sent.Count(t => now - t <= TimeSpan.FromHours(1)) >= HourCap - 5) return;
+            if (_doing.TryGetValue(text, out var at) && now - at < TimeSpan.FromMinutes(30)) return;
+            _doing[text] = now;
+        }
+        Routine(DiscordText.Plain(text, 200) + (endsAt is { } e ? " Ready " + DiscordText.Countdown(e) : ""), Kind.Routine);
+    }
 
     private void Routine(string text, Kind kind, IReadOnlyList<DiscordButton>? buttons = null)
     {
@@ -363,10 +382,10 @@ public sealed class DiscordNotifier
             if (p[1] != _token || !_commandMessages.TryGetValue(click.MessageId, out text)) { _ = Reply(click, "This question is closed"); return true; }
             if (p[2] == "R" && !_takenOver) return true;
             if (p[2] == "T") _takenOver = true;
-            if (p[2] == "R") _takenOver = false;
-            if (p[2] is "S" or "P" or "R" or "T") _commandMessages.Remove(click.MessageId);
+            if (p[2] is "R" or "F") _takenOver = false;
+            if (p[2] is "S" or "P" or "R" or "T" or "F") _commandMessages.Remove(click.MessageId);
         }
-        string done = p[2] switch { "T" => "Take over", "S" => "Stop", "P" => "Park and stop", _ => "Resume" };
+        string done = p[2] switch { "T" => "Take over", "S" => "Stop", "P" => "Park and stop", "F" => "Flee now", _ => "Resume" };
         _ = Task.Run(async () =>
         {
             try
@@ -376,6 +395,7 @@ public sealed class DiscordNotifier
                     case "T": _commands.TakeOver(); break;
                     case "S": await _commands.Stop().ConfigureAwait(false); break;
                     case "P": _commands.Park(); break;
+                    case "F": _commands.Flee(); break;
                     case "R": _commands.Resume(); break;
                 }
             }

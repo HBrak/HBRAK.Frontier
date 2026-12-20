@@ -136,6 +136,11 @@ public sealed class SurroundingsScanner : ISurroundingsScanner
     private async Task<JsonElement?> TryReadAsync(string command, JsonObject? args, List<string> warnings, CancellationToken ct)
     {
         var reply = await _client.ReadAsync(command, args, ct).ConfigureAwait(false);
+        for (int i = 0; i < 2 && reply.Outcome == GhostOutcome.NoClient; i++)      // the game does not answer for some seconds at times
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3), _time, ct).ConfigureAwait(false);
+            reply = await _client.ReadAsync(command, args, ct).ConfigureAwait(false);
+        }
         if (reply is { Outcome: GhostOutcome.Ok, Result: { ValueKind: JsonValueKind.Object } r }) return r;
         if (reply.Outcome is GhostOutcome.NoClient or GhostOutcome.AmbiguousClient)
             throw new ScanAbortedException(reply.Outcome.ToString(), $"scan aborted: {command}: {reply.Outcome}");

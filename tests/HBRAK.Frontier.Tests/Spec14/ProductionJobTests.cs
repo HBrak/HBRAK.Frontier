@@ -82,6 +82,20 @@ public class ProductionJobTests
         Assert.Equal("not_started", report.Code);
     }
 
+    // live 2026-12-19: the game did it but answered too late, and the app stood still for two minutes after nearly every batch
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 2)]      // still in the facility: asked once more
+    public async Task A_collect_without_an_answer_is_settled_from_the_facility_and_the_cargo(bool happened, int asked)
+    {
+        var (rig, job) = Make();
+        rig.Ghost.FailNext("collect_output", GhostOutcome.Unknown, "timeout", effectHappens: happened);
+        var report = await rig.Drive(job.RunAsync(FloeStep(), default), 1);
+        Assert.Equal(JobOutcome.Done, report.Outcome);
+        Assert.Equal(540, report.Produced[Organics], 3);
+        Assert.Equal(asked, rig.Count("collect_output"));
+    }
+
     [Fact]
     public async Task P14_AC12_empty_stacks_for_the_input_is_refused_quality_without_start_job()
     {
@@ -105,6 +119,9 @@ public class ProductionJobTests
         Assert.Equal(JobOutcome.Blocked, report.Outcome);
         Assert.Equal("cargo_full", report.Code);
         Assert.DoesNotContain(rig.Ghost.Calls, c => c.Command == "jettison_industry_items");
+        var asked = rig.Count("collect_output");                                     // still full: not asked again, the game hangs on it
+        Assert.Equal("cargo_full", (await rig.Drive(job.CollectAsync(FakeWorld.ProcessorId, default), 1)).Code);
+        Assert.Equal(asked, rig.Count("collect_output"));
         rig.Ghost.World.TakeCargo(1, junk);
         var collected = await rig.Drive(job.CollectAsync(FakeWorld.ProcessorId, default), 1);
         Assert.Equal(JobOutcome.Done, collected.Outcome);

@@ -156,6 +156,38 @@ public class SearchTests
         Assert.True(SalvageRules.Take("Debris", 0.9, 100));
         Assert.False(SalvageRules.Take("Debris", 0.9, 20));
         Assert.False(SalvageRules.Take("Silica", 60, 100));
+        Assert.True(SalvageRules.Take("Feral Data", 0.0001, 1));          // at any amount (user, 2026-12-20)
+        Assert.False(SalvageRules.Take("Nickel-iron", 0.0001, 100));     // 24 s for a crumb
+    }
+
+    [Fact]
+    public async Task Feral_data_first_and_the_ship_stays_until_each_stack_is_aboard()
+    {
+        using var f = new FreeRig();
+        Rich(f);
+        static HBRAK.Frontier.Ghost.GhostReply Reply(string json) => new(HBRAK.Frontier.Ghost.GhostOutcome.Ok, global::System.Text.Json.JsonDocument.Parse(json).RootElement.Clone(), null, TimeSpan.Zero);
+        f.Ghost.Override("list_nearby", q => q.Arguments.ToJsonString().Contains("skip_category_ids") && q.Arguments["distance"] is not null && (double)q.Arguments["distance"]! == 60_000
+            ? Reply("""{"objects":[{"ball_id":71,"group_id":306,"category_id":11,"owner_id":1000442,"type_name":"Frigate Wreck","distance":900},{"ball_id":72,"group_id":5128,"category_id":6,"owner_id":1,"type_name":"Assembly Wreck","distance":500}]}""") : null);
+        f.Ghost.Override("list_container", _ => Reply("""{"items":[{"item_id":6,"type_id":98376,"type_name":"Control Frame","quantity":7,"volume":0.1},{"item_id":7,"type_id":72244,"type_name":"Feral Data","quantity":3,"volume":0.1}]}"""));
+        var order = new List<string>(); DateTimeOffset asked = default; bool early = false;
+        f.Ghost.Override("take_from_container", q =>
+        {
+            early |= order.Count > 0 && f.Rig.Time.GetUtcNow() - asked < TimeSpan.FromSeconds(24);      // the first one is still under way
+            order.Add(q.Arguments!["item_id"]!.ToJsonString().Trim('"')); asked = f.Rig.Time.GetUtcNow();
+            return Reply("""{"taken":[],"pending":true}""");
+        });
+        f.World.VolumePerUnit[72244] = 0.03;
+        f.Ghost.Override("get_temperature", _ => { Land(); return null; });      // read all the time: the place where the fake game's clock moves the stack
+        f.Ghost.Override("list_cargo", _ => { Land(); return null; });           // 24 s after it was asked for
+        void Land() { if (order.Count == 1 && f.World.Total(72244) == 0 && f.Rig.Time.GetUtcNow() - asked >= TimeSpan.FromSeconds(24)) f.World.AddCargo(72244, "Feral Data", 3, HBRAK.Frontier.Domain.MaterialUnit.Units); }
+        f.Rig.Store.RecordSafeRest(System, f.Start);
+        f.Rig.Store.RecordLead(L(f, "lead", 60_000));
+        await f.Prime();
+        var s = f.Search();
+        s.Approve = id => f.Rig.Approved.Add(id);
+        await Run(f, s);
+        Assert.Equal(["7", "6"], order);
+        Assert.False(early);
     }
 
     [Fact]

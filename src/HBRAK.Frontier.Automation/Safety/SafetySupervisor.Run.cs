@@ -232,7 +232,7 @@ public sealed partial class SafetySupervisor
             await InterruptJobsAsync(false, "shutdown", false).ConfigureAwait(false);
             var (warm, near) = await PlaceNowAsync().ConfigureAwait(false);
             if (!_docked && !_takenOver && _pilot is not null && (warm is null or > 400 || near.Count > 0) && left > 120 && await EnsurePoweredAsync(ft).ConfigureAwait(false))
-                moved = await CoolByCastAsync(ft).ConfigureAwait(false);
+                moved = await CoolByCastAsync(ft, toBase: true).ConfigureAwait(false);
             if (!_docked && !_takenOver)
             {
                 await ActAsync("stop", null, "shutdown: stand still").ConfigureAwait(false);
@@ -302,7 +302,7 @@ public sealed partial class SafetySupervisor
     private int _attacks;
     private volatile Phase _phase;
     private readonly object _esc = new();
-    private sealed class EscapeRun { public CancellationTokenSource Cts { get; } = new(); public int Number; public int Recorded; }
+    private sealed class EscapeRun { public bool Panic { get; init; }  public CancellationTokenSource Cts { get; } = new(); public int Number; public int Recorded; }
 
     private async Task RecordOnceAsync(EscapeRun run)
     {
@@ -315,6 +315,7 @@ public sealed partial class SafetySupervisor
         await Task.Delay(TimeSpan.FromSeconds(5), _time, run.Cts.Token).ConfigureAwait(false);
         if (_phase == Phase.Leaping && !Cancelled(run)) await RecordOnceAsync(run).ConfigureAwait(false);
     }
+    private const string PanicSource = "panic button";
     private EscapeRun? _run;
     private DateTimeOffset _followSince;
     private DateTimeOffset _noEscapeUntil;
@@ -331,7 +332,8 @@ public sealed partial class SafetySupervisor
     /// <summary>True when an escape was started (and the close fired with it).</summary>
     private bool RequestEscape(string source, bool strong, bool all)
     {
-        if (!_cfg.AutoRetreat || _takenOver || _time.GetUtcNow() < _noEscapeUntil) return false;
+        bool panic = source == PanicSource;
+        if (!_cfg.AutoRetreat && !panic || _takenOver || _time.GetUtcNow() < _noEscapeUntil) return false;
         if (_pilot is null) { Alert("nopilot", "Attacked, but there is no pilot to escape with."); return false; }
         EscapeRun run;
         lock (_esc)
@@ -339,9 +341,9 @@ public sealed partial class SafetySupervisor
             if (_phase is Phase.Waiting or Phase.Leaping) return false;
             if (_phase == Phase.FollowUp && !strong) return false;
             _run?.Cts.Cancel();
-            run = new EscapeRun { Number = ++_attacks };
+            run = new EscapeRun { Number = panic ? _attacks : ++_attacks, Panic = panic };
             _run = run;
-            _phase = _cfg.TakeOverSeconds > 0 ? Phase.Waiting : Phase.Leaping;
+            _phase = _cfg.TakeOverSeconds > 0 && !panic ? Phase.Waiting : Phase.Leaping;
         }
         FlightToken.Register(() => { try { run.Cts.Cancel(); } catch (ObjectDisposedException) { } });
         FireFlight(() => EscapeRunAsync(run, source));
@@ -366,7 +368,7 @@ public sealed partial class SafetySupervisor
         {
             if (_docked) { Alert("docked", "Attacked while docked: staying docked."); return; }
             var watcher = Task.Run(() => KeyWatchAsync(run));
-            if (_cfg.TakeOverSeconds > 0)
+            if (_cfg.TakeOverSeconds > 0 && !run.Panic)
             {
                 var until = _time.GetUtcNow() + TimeSpan.FromSeconds(_cfg.TakeOverSeconds);
                 while (_time.GetUtcNow() < until && !Cancelled(run)) await Task.Delay(TimeSpan.FromMilliseconds(250), _time, ct).ConfigureAwait(false);
@@ -405,6 +407,21 @@ public sealed partial class SafetySupervisor
             if (Cancelled(run)) return;
             await RecordOnceAsync(run).ConfigureAwait(false);   // step 2, if the Leap ran less than 5 s (blocked): after the side step and fly-away, which the threat check would refuse near them
             if (_heatArmed) await UseSalveAsync().ConfigureAwait(false);
+            if (run.Panic)
+            {
+                // the user wants to be gone: no search for shade 70 km from the one they fear
+                bool gone = await CoolByCastAsync(ct).ConfigureAwait(false);
+                _log.Write("safety", new JsonObject { ["trigger"] = "panic", ["code"] = gone ? "cast_away" : "stayed", ["arrived"] = gone });
+                if (!Cancelled(run)) Alert("panic", gone ? "Got away: the ship leapt and then cast to another place." : r.Arrived ? "The ship leapt away, but could not cast further." : "The ship could not leap; it flew away as far as it could.");
+                return;
+            }
+            // live 2026-12-20: two attackers kept firing at 80 km, and at a cool place nothing moved the ship on for 100 s
+            if (r.Arrived && await ShipsAsync().ConfigureAwait(false) is { } seen && seen.Any(x => x.Hostile && !x.KnownOnly) && !Cancelled(run))
+            {
+                bool gone = await CoolByCastAsync(ct).ConfigureAwait(false);
+                _log.Write("safety", new JsonObject { ["trigger"] = "escape", ["code"] = gone ? "cast_away" : "still_attacked", ["arrived"] = gone });
+                if (gone || Cancelled(run)) return;
+            }
             var shade = await _pilot.GoToShadeAsync(null, SafetyIntent("shade after escape"), ct).ConfigureAwait(false);
             if (Cancelled(run)) return;
             if (!shade.Arrived)
@@ -492,7 +509,7 @@ public sealed partial class SafetySupervisor
         for (var leg = 0; leg < 6 && !Cancelled(run); leg++)
         {
             var ships = await ShipsAsync().ConfigureAwait(false);
-            var near = ships?.Where(s => s.Hostile || _attackers.ContainsKey(s.Id)).Where(s => s.Distance is < 70_000).OrderBy(s => s.Distance).FirstOrDefault();
+            var near = ships?.Where(s => s.Hostile || run.Panic && s.Kind != ShipKind.Npc || _attackers.ContainsKey(s.Id)).Where(s => s.Distance is < 70_000).OrderBy(s => s.Distance).FirstOrDefault();
             if (near is null) return;
             var dir = await ReadAsync("get_direction", new JsonObject { ["ball_id"] = GhostJson.WriteId(near.Id) }).ConfigureAwait(false);
             var me = await ReadAsync("get_ship_state", null).ConfigureAwait(false);
@@ -555,12 +572,22 @@ public sealed partial class SafetySupervisor
                 if (!await EnsurePoweredAsync(ft).ConfigureAwait(false)) { _noShade = true; return; }
                 Interlocked.Increment(ref _ownFlight);
                 TravelResult res;
-                try { res = await _pilot.GoToShadeAsync(null, SafetyIntent("cool down"), ft).ConfigureAwait(false); }
+                try
+                {
+                    // shade when possible, but not when it endangers the ship (user, 2026-12-20): the search cost the minute the way out needs (487 to 537 K, the pilot was hurt)
+                    var t = await ReadAsync("get_temperature", null).ConfigureAwait(false);
+                    if (Num(t, "external") is >= Pilot.HotOutsideK && Num(t, "internal") is >= ShadeSearchBelowK && await CoolAtBaseAsync(ft).ConfigureAwait(false))
+                        res = new TravelResult(true, "base", "at the base");
+                    else res = await _pilot.GoToShadeAsync(null, SafetyIntent("cool down"), ft).ConfigureAwait(false);
+                }
                 finally { Interlocked.Decrement(ref _ownFlight); }
                 _noShade = !res.Arrived;
                 if (_noShade && !ft.IsCancellationRequested)
                 {
-                    if (await CoolByCastAsync(ft).ConfigureAwait(false)) _noShade = false;
+                    // never come back here soon: hot, no shade, 140 kg of fuel for nothing (live 2026-12-19, twice)
+                    var hot = await ReadAsync("get_ship_state", null).ConfigureAwait(false);
+                    if (_places is not null && Vec(hot, "position") is { } spot && Num(hot, "solar_system_id") is { } sys) _places.MarkHot((int)sys, spot);
+                    if (await CoolByCastAsync(ft, toBase: true).ConfigureAwait(false)) _noShade = false;
                     else if (await PowerDownWhenHotAsync(ft).ConfigureAwait(false)) return;
                 }
                 if (_noShade) Alert("noshade", "No shade found; laser and new print jobs are off. Retrying in 60 s.");
@@ -573,12 +600,15 @@ public sealed partial class SafetySupervisor
 
     /// <summary>With main power off the hull settles at the outside temperature; damage starts at 500 K.</summary>
     private const double PowerOffSafeBelowK = 495;
+    /// <summary>From here on no time is left to look for shade.</summary>
+    private const double ShadeSearchBelowK = 478;
     /// <summary>Hotter than this before the cast has started: give it up and switch the power off.</summary>
     private const double CastGiveUpK = 510;
 
     /// <summary>Nothing here gives shade: cast to the nearest cool site.</summary>
-    private async Task<bool> CoolByCastAsync(CancellationToken ft)
+    private async Task<bool> CoolByCastAsync(CancellationToken ft, bool toBase = false)
     {
+        if (toBase && await CoolAtBaseAsync(ft).ConfigureAwait(false)) return true;
         var sites = await _pilot!.FindCoolSitesAsync(ft).ConfigureAwait(false);
         if (sites.Count == 0) return false;
         Alert("coolcast", "No shade here: casting to another, cooler place.");
@@ -587,6 +617,19 @@ public sealed partial class SafetySupervisor
             if (await CastToCoolAsync(site, ft).ConfigureAwait(false) is { } done) return done;
         }
         return false;
+    }
+
+    /// <summary>The own base stands at a very cool place: the first choice when the ship is hot (user, 2026-12-19). Never on an escape, and never while a pilot is in sight: that would show where it is.</summary>
+    private async Task<bool> CoolAtBaseAsync(CancellationToken ft)
+    {
+        if (CoolPlace is null) return false;
+        var me = await ReadAsync("get_ship_state", null).ConfigureAwait(false);
+        if (Num(me, "solar_system_id") is not { } system || CoolPlace((int)system) is not { } at) return false;
+        if (await ShipsAsync().ConfigureAwait(false) is not { } ships || ships.Any(s => s.Hostile || s.PilotId is not null)) return false;
+        Alert("coolcast", "No shade here: going to the base to cool down.");
+        var r = await _pilot!.GoAsync(at, 2_000, SafetyIntent("cool down at the base"), ft).ConfigureAwait(false);
+        _log.Write("safety", new JsonObject { ["trigger"] = "cool at base", ["code"] = r.Code, ["arrived"] = r.Arrived });
+        return r.Arrived;
     }
 
     /// <summary>True = there, false = give up, null = nothing was committed, so the next site may be tried.</summary>

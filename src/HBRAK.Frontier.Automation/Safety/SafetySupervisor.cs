@@ -32,6 +32,8 @@ public sealed partial class SafetySupervisor : ISafetySupervisor
     private readonly IRunLog _log;
     private readonly IPilot? _pilot;
     private readonly IPlacesStore? _places;
+    /// <summary>Where the own base stands in a system, or null.</summary>
+    public Func<int, Vec3?>? CoolPlace { get; set; }
     private readonly IShipServices? _ship;
     private readonly ISnapshotBuilder? _snapshots;
     private readonly IControlLease? _lease;
@@ -75,7 +77,11 @@ public sealed partial class SafetySupervisor : ISafetySupervisor
         _status = new SafetyStatus(SafetyLevel.Hold, false, false, ["starting"], now);
         _disconnectedSince = now;
         _lease = lease;
-        if (lease is not null) lease.Lost += why => Trip("lease_lost", Effect.Hold, "control lease lost: " + Clean(why, 80), restart: true);
+        if (lease is not null) lease.Lost += why =>
+        {
+            Trip("lease_lost", Effect.Hold, "control lease lost: " + Clean(why, 80), restart: true);
+            Fire(KeepClaimingAsync);
+        };
     }
 
     public SafetyStatus Status => _status;
@@ -310,6 +316,14 @@ public sealed partial class SafetySupervisor : ISafetySupervisor
         Fire(async () => { await InterruptJobsAsync(false, "takeover", false).ConfigureAwait(false); await StopActionsAsync(false, "takeover").ConfigureAwait(false); });
     }
 
+    public bool Flee()
+    {
+        if (_takenOver) Resume();          // the user asks the app to fly: it takes the controls back
+        _noEscapeUntil = default;
+        Set("attack", Effect.Hold, "the user pressed Flee", TimeSpan.FromSeconds(120));
+        return RequestEscape(PanicSource, true, true);
+    }
+
     public void Resume()
     {
         _takenOver = false;
@@ -326,6 +340,19 @@ public sealed partial class SafetySupervisor : ISafetySupervisor
         }
         if (changed is not null) Raise(changed, "resume");
         if (Has("lease_lost")) Fire(ReclaimLeaseAsync);
+    }
+
+    /// <summary>After a hang of the game client the claim is gone and the ship could not flee (live 2026-12-19): claim again by itself. The game refuses while another program
+    /// holds control, so nothing is taken from anybody; while the user flies it waits.</summary>
+    private async Task KeepClaimingAsync()
+    {
+        while (_lease is not null && Has("lease_lost"))
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5), _time, _bg.Token).ConfigureAwait(false);
+            if (_takenOver) continue;
+            try { if (_lease.IsHeld || await _lease.ClaimAsync(_bg.Token).ConfigureAwait(false)) { Remove("lease_lost"); return; } }
+            catch (Exception ex) when (ex is not OperationCanceledException) { _log.Write("note", new JsonObject { ["text"] = "lease claim failed", ["error"] = ex.Message }); }
+        }
     }
 
     /// <summary>R after a lost lease claims it again; the reason goes only when that worked.</summary>

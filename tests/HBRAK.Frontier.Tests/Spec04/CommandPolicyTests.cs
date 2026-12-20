@@ -33,7 +33,7 @@ public class CommandPolicyTests
         "get_cast_status", "get_flight_input", "get_direction", "look_around", "list_ships", "list_targets", "get_shell_status", "get_temperature", "get_respawn_state",
         "list_sections", "list_objectives", "list_markers", "list_prompts", "list_game_messages", "available_commands",
         // C2
-        "list_container", "list_dock_ports", "get_dock_status", "get_dock_services", "list_dock_hold", "list_fit_spots", "list_exterior_spots", "list_module_links", "list_my_structures", "list_tribe_members", "list_deliver_ports"
+        "list_container", "list_dock_ports", "get_dock_status", "get_dock_services", "list_dock_hold", "list_fit_spots", "list_exterior_spots", "list_module_links", "list_my_structures", "list_tribe_members", "list_deliver_ports", "get_merge_preview"
     };
 
     private static readonly string[] TableActs =
@@ -42,7 +42,7 @@ public class CommandPolicyTests
         "stop_mining", "stop", "clear_route", "cast_abort", "fly_to", "cast_plot", "cast_commit", "notify_player", "ask_player",
         // C2
         "activate_module", "deactivate_module", "initiate_static_cast", "loot", "take_from_container", "dock", "undock", "take_from_dock", "refuel_at_dock", "cancel_docking",
-        "install_module", "install_exterior_module", "move_module", "uninstall_module", "use_item", "sever_connection", "respawn_at", "set_flight_input", "skip_objective", "deliver_section"
+        "install_module", "install_exterior_module", "move_module", "uninstall_module", "use_item", "sever_connection", "respawn_at", "set_flight_input", "skip_objective", "deliver_section", "detach_section", "merge_section", "move_to_container", "jettison", "stack_all"
     };
 
     private static readonly string[] UsedEvents =
@@ -66,8 +66,8 @@ public class CommandPolicyTests
     {
         foreach (var n in new[]
         {
-            "link_modules", "merge_section",
-            "assign_builder", "construct_planned_section", "plan_section", "jettison", "detach_section", "jettison_section", "board_ship", "build_structure",
+            "link_modules",
+            "assign_builder", "construct_planned_section", "plan_section", "jettison_section", "board_ship", "build_structure",
             "deposit_items", "jettison_industry_items", "dismantle_structure", "self_destruct", "repackage_item", "sell_to_trader", "cancel_construction",
             "answer_prompt", "skip_tutorial", "restart_tutorial", "press_key", "open_view", "deposit_fuel", "set_structure_online", "warp_to", "jump"
         })
@@ -122,7 +122,7 @@ public class CommandPolicyTests
     {
         foreach (var effect in new[] { "act", "value" })
             foreach (var kind in AllKinds)
-                foreach (var name in new[] { "warp_to", "approach", "fire_weapon", "self_destruct", "jettison", "board_ship", "some_brand_new_command" })
+                foreach (var name in new[] { "warp_to", "approach", "fire_weapon", "self_destruct", "board_ship", "some_brand_new_command" })
                     Assert.Equal(Verdict.Deny, Decide(name, kind, "goal-1", effect: effect, o: Opt(true, true, "goal-1")).Verdict);
     }
 
@@ -182,8 +182,8 @@ public class CommandPolicyTests
 
     [Theory]
     [InlineData("link_modules")]
-    [InlineData("merge_section"), InlineData("assign_builder"), InlineData("construct_planned_section")]
-    [InlineData("plan_section"), InlineData("jettison"), InlineData("detach_section"), InlineData("jettison_section"), InlineData("board_ship")]
+    [InlineData("assign_builder"), InlineData("construct_planned_section")]
+    [InlineData("plan_section"), InlineData("jettison_section"), InlineData("board_ship")]
     [InlineData("build_structure"), InlineData("deposit_items"), InlineData("jettison_industry_items"), InlineData("dismantle_structure"), InlineData("self_destruct")]
     [InlineData("repackage_item"), InlineData("sell_to_trader"), InlineData("cancel_construction")]
     public void C04_RowsMarkedForLaterMilestonesAndTheIrreversibleRowAreDeniedBecauseTheyAreNotUsedYet(string name)
@@ -410,5 +410,16 @@ public class CommandPolicyTests
         Assert.Equal(Verdict.Allow, a.Decide(cmd, args, new CommandIntent(IntentKind.Production, "r", "alpha")).Verdict);
         Assert.Equal(Verdict.Deny, a.Decide(cmd, args, new CommandIntent(IntentKind.Production, "r", "beta")).Verdict);
         Assert.Equal(Verdict.Allow, b.Decide(cmd, args, new CommandIntent(IntentKind.Production, "r", "beta")).Verdict);
+    }
+
+    [Fact]
+    public void A_confirmed_detach_never_passes_without_a_question()
+    {
+        foreach (var kind in AllKinds)
+            foreach (var o in new[] { Opt(true, true, "goal-1"), Opt(false, false, "goal-1") })
+                Assert.NotEqual(Verdict.Allow, Decide("detach_section", kind, "goal-1", new JsonObject { ["section_id"] = 1, ["connector_id"] = 2, ["confirm"] = true }, o).Verdict);
+        Assert.Equal(Verdict.Ask, Decide("detach_section", IntentKind.Build, "goal-1", new JsonObject { ["confirm"] = true }).Verdict);
+        Assert.Equal(Verdict.Ask, Decide("merge_section", IntentKind.Build, "goal-1", new JsonObject { ["ball_id"] = 5 }).Verdict);      // not proven to be the own base
+        Assert.Equal(Verdict.Allow, Decide("detach_section", IntentKind.Build, "goal-1", new JsonObject { ["confirm"] = false }).Verdict);
     }
 }

@@ -49,6 +49,10 @@
       "hash": "f4392a25b6c82d41e75a4a398e8545914f79ce21ef4b74b9d021621d3c798061",
       "text": "414f1989b6e26a7321c8a9646cac7f3be7e658860c62f2f6426c2aa91661cc9f"
     },
+    "detach_section": {
+      "hash": "64ec94b3716b34d29a74c91278cf29373e7455816a3a1d7d7799ef6f9ff75cf7",
+      "text": "eca34767743b3d2362f8bae0f3d4ffae2024990a40ed4b6322e2f1497288294c"
+    },
     "dock": {
       "hash": "e18b396656b97a4209a99db14cca71a928f8d5d9a201a1825e8a4913fa28d11e",
       "text": "04ed7256c19d480f04d0e9a03781dc384c89ef062bb777fe4ce64e260fd309ec"
@@ -89,6 +93,10 @@
       "hash": "0c40192f56aef76835b8ccb7068b0857484cdb7ef65bfc6e2f3212879b81705d",
       "text": "7a734e1dc4358524f13473fb9fe945174fe8bdbc30cc384f5e31ef022bf330f4"
     },
+    "get_merge_preview": {
+      "hash": "09869839c4b03f58dd02f6fe9be5c77c92ca0f749117f660fb096a5d2bcd3515",
+      "text": "eef12f61b51f6354b9ad8f6787eff0e0f6c279af85173985eb730bbb4a60f0d5"
+    },
     "get_respawn_state": {
       "hash": "7879ab949c73c23035737c921379f059df4a2d3f3eab9c77668bbf95b03ad476",
       "text": "dbd8dfe19a99b5b6c9b68f70f6447a4cf623ff73ea6b8cc4de96c170f699d40d"
@@ -128,6 +136,10 @@
     "install_module": {
       "hash": "13aa77717c628f2b324143ffe329571400c78c2abff63f1760f0a51ea74e3a47",
       "text": "9c18360df52d63dd81dd2f6643649f52526679264189255f7990592542754137"
+    },
+    "jettison": {
+      "hash": "2766f633728f1d3d90370fc8c395797cf36b6b74d437bf1d66e0acefacd10014",
+      "text": "84c012b1db621af2e636a64163772ada19717451ebddfc4c43ca582528ccef0a"
     },
     "list_abilities": {
       "hash": "75acaef9c8c500c4338411e5bba54cd277e28f7dba931d7e2555dc870930fbee",
@@ -249,9 +261,17 @@
       "hash": "7de33a50b496981b031984542ce6c74bbbe580d2c02d5738185a09570ec671d3",
       "text": "8e055589e3f28a02277ebbbd36346a9513ac2d340f23b9feb5fc5c7fff4b7c66"
     },
+    "merge_section": {
+      "hash": "2b4db37d76fc5ed4b40463d655a220345480d0770b1b497b72b70e252112531a",
+      "text": "dcb493f026767a732929b61a1f9742a382f2724a7d671291e35eb117b0243448"
+    },
     "move_module": {
       "hash": "aa521555e1e8c58bc8446718b88e9d6e04e52aab1f8f5db50e634abca89dd6cb",
       "text": "0951e00f4daefa96fcf7c831a376734367a3cf8b043020edde775c1b9a8827a9"
+    },
+    "move_to_container": {
+      "hash": "2da62570579243bd094181b6b00b94815750fb3a74069f27edab1d779e403466",
+      "text": "4493d16e183496e14b8355516603672f322bea9856519c1060dc1438e7370699"
     },
     "notify_player": {
       "hash": "46d1cb7dc956c3bc1000c96a5f27122b8877a06d5c3a8d32123de3e71fca18a4",
@@ -296,6 +316,10 @@
     "skip_objective": {
       "hash": "0379cc9ab29ad03146df91942330161a11f0faa29e5778fafb20abb2d4f10ea0",
       "text": "2a276bad5cce3c85a40b74b77add886e3cfe567d357209ac85c8175719c8e4f0"
+    },
+    "stack_all": {
+      "hash": "b4ed8dbff234c1d3c5bf0e2252b865855d9f0fb368aae2100ce3cf17b19ad515",
+      "text": "bd7fd01fcddae28a63845381956750ee0b9b472191632dbd123f4dbcf826a795"
     },
     "start_job": {
       "hash": "1ce3dc008078e8dd233a2779a8a1ec0596dd119c206383d99ae5694fe08e8b84",

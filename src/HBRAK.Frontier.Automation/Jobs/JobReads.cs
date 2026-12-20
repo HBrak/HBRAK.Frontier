@@ -36,6 +36,8 @@ internal static class JobReads
         return new CargoRead(items, totals, names, free);
     }
 
+    public static async Task<int?> StacksAsync(IGhostClient client, CancellationToken ct) => (await CargoAsync(client, ct).ConfigureAwait(false))?.Items.Count;
+
     /// <summary>ReadOk false: the read itself failed (nothing is known). Job null with ReadOk true: the facility has no job.</summary>
     public static async Task<(bool ReadOk, IndustryJob? Job)> JobAsync(IGhostClient client, long facilityId, CancellationToken ct)
     {

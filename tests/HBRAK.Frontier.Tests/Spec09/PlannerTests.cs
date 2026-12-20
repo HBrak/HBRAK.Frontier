@@ -39,6 +39,19 @@ public class PlannerTests
     private static void AssertRuns(Plan p, params (int Recipe, double Runs)[] expected) =>
         Assert.Equal(expected.OrderBy(e => e.Recipe).ToDictionary(e => e.Recipe, e => e.Runs), Runs(p).OrderBy(e => e.Key).ToDictionary(e => e.Key, e => e.Value));
 
+    /// <summary>Live 2026-12-19: ores the app found itself count as a source, as configured ones do.</summary>
+    [Fact]
+    public void OresTheAppFoundItself_CountAsASource()
+    {
+        var input = new PlannerInput(Default().Build(), TestWorld.Config(), new[] { Fuel() }.ToList(), new TierLimits(null, null, null), new HashSet<string>(), new Dictionary<(int, int, int), double>());
+        var without = Planner.Build(input).Plan;
+        var found = Planner.Build(input with { KnownOres = new HashSet<string>(AllOres) }).Plan;
+        Assert.Contains(without.Acquisitions, a => !a.SourceKnown);
+        Assert.NotEmpty(found.Acquisitions);
+        Assert.All(found.Acquisitions, a => Assert.True(a.SourceKnown));
+        Assert.Equal(Runs(Case(AllOres).Plan), Runs(found));
+    }
+
     // ------------------------------------------------------------------ the numbered cases
 
     [Fact]

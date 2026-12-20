@@ -40,6 +40,8 @@ public sealed class ProductionJob : IProductionJob
     private readonly object _gate = new();
     private readonly List<Run> _active = new();
     private readonly ConcurrentDictionary<long, TaskCompletionSource> _ready = new();
+    /// <summary>Finished jobs whose product did not fit (job id -> m3 it needs). Asked again only when that much is free: the game client often hangs 10 to 35 s after such a collect (live 2026-12-19).</summary>
+    private readonly ConcurrentDictionary<long, double> _doesNotFit = new();
 
     public ProductionJob(IGhostClient client, AutomationConfig config, TimeProvider? time = null, IShipServices? ship = null, string? behaviourPath = null)
     {
@@ -425,7 +427,7 @@ public sealed class ProductionJob : IProductionJob
                 }
             }
             if (_time.GetElapsedTime(from) > limit) return r.Fail(JobOutcome.Unknown, "timeout", $"the job in facility {r.Facility} did not finish within {Fmt(limit.TotalSeconds)} s");
-            var wait = TimeSpan.FromSeconds(Math.Min(30, Math.Max(2, left / 4)));
+            var wait = TimeSpan.FromSeconds(Math.Min(30, Math.Max(3, left * 0.9)));
             var delay = Task.Delay(wait, _time, ct);
             var ev = r.ReadyEvent?.Task ?? Task.Delay(Timeout.Infinite, ct);
             await Task.WhenAny(ev, delay).ConfigureAwait(false);
@@ -441,6 +443,27 @@ public sealed class ProductionJob : IProductionJob
 
     // ------------------------------------------------------------------ 7 collect
 
+    /// <summary>Where <see cref="_doesNotFit"/> is kept over a restart; null: only in memory.</summary>
+    public string? DoesNotFitFile { get; init; }
+    private bool _fitLoaded;
+
+    private void LoadDoesNotFit()
+    {
+        if (_fitLoaded || DoesNotFitFile is not { } file) return;
+        _fitLoaded = true;
+        try { if (File.Exists(file)) foreach (var (k, v) in JsonSerializer.Deserialize<Dictionary<long, double>>(File.ReadAllText(file)) ?? []) _doesNotFit.TryAdd(k, v); }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { }       // then the game is asked once more
+    }
+
+    private void SaveDoesNotFit()
+    {
+        if (DoesNotFitFile is not { } file) return;
+        try { File.WriteAllText(file, JsonSerializer.Serialize(new Dictionary<long, double>(_doesNotFit))); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    public double? NeedsRoom(long? jobId) { LoadDoesNotFit(); return jobId is { } id && _doesNotFit.TryGetValue(id, out var m3) ? m3 : null; }
+
     private async Task<bool> CollectStep(Run r, CancellationToken ct)
     {
         r.CargoBeforeCollect = await JobReads.CargoAsync(_client, ct).ConfigureAwait(false);
@@ -450,6 +473,10 @@ public sealed class ProductionJob : IProductionJob
             // runs_done is only the final count once the job is ready
             var (jobOk, job) = await JobReads.JobAsync(_client, r.Facility, ct).ConfigureAwait(false);
             r.JobBefore = jobOk && job is not null && string.Equals(job.State, "ready", StringComparison.OrdinalIgnoreCase) ? job : null;
+            var jobId = r.JobBefore?.JobId ?? 0;
+            LoadDoesNotFit();
+            if (jobId != 0 && _doesNotFit.TryGetValue(jobId, out var needs) && r.CargoBeforeCollect is { } hold && hold.Free < needs)
+                return r.Fail(JobOutcome.Blocked, "cargo_full", $"the product needs {Fmt(needs)} m3 and only {Fmt(hold.Free)} m3 are free; the job stays in the facility until room is made");
             var reply = await _client.ActAsync("collect_output", JobJson.Args(("module_id", JobJson.Id(r.Facility))), intent, ct).ConfigureAwait(false);
             switch (JobJson.Classify(reply))
             {
@@ -467,6 +494,8 @@ public sealed class ProductionJob : IProductionJob
                     if (code == "nothing_made") { r.Items.Clear(); return true; }
                     if (JobJson.Mentions(reply, "DestinationFull") || JobJson.Mentions(reply, "destination_full"))
                     {
+                        var said = System.Text.RegularExpressions.Regex.Match(JobJson.Message(reply) ?? "", @"required\s+([0-9]+(?:\.[0-9]+)?)");
+                        if (jobId != 0 && said.Success) { _doesNotFit[jobId] = double.Parse(said.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture); SaveDoesNotFit(); }
                         var cargo = await JobReads.CargoAsync(_client, ct).ConfigureAwait(false);
                         var free = cargo is null ? "unknown" : Fmt(cargo.Free) + " m3";
                         return r.Fail(JobOutcome.Blocked, "cargo_full", $"the hold is full ({JobJson.Message(reply)}; free now: {free}); the job stays in the facility until room is made");
@@ -476,12 +505,31 @@ public sealed class ProductionJob : IProductionJob
                 case Reply.NotSent:
                     return r.Fail(JobOutcome.Blocked, JobJson.Code(reply), $"collect_output was not sent: {JobJson.Message(reply)}");
                 default:
+                    // a slow game often did it all the same (live 2026-12-19, nearly every batch): look at the facility and the cargo
                     var (ok, left) = await JobReads.JobAsync(_client, r.Facility, ct).ConfigureAwait(false);
+                    for (var i = 0; i < 5 && !(ok && left is null && await SeenInCargoAsync(r, ct).ConfigureAwait(false)); i++)
+                    {
+                        await Task.Delay(TimeSpan.FromSeconds(2), _time, ct).ConfigureAwait(false);
+                        (ok, left) = await JobReads.JobAsync(_client, r.Facility, ct).ConfigureAwait(false);
+                    }
+                    if (r.Items.Count > 0) return true;
+                    if (ok && left is not null && jobId != 0 && left.JobId == jobId && attempt < 2) continue;      // still waiting there: nothing was collected
                     return r.Fail(JobOutcome.Unknown, ok && left is null ? "collected_unverified" : "collect_unknown",
                         ok && left is null ? "collect_output had no answer and the facility holds no job any more: check the cargo" : "collect_output had no answer; the job may still wait in the facility");
             }
         }
         return r.Fail(JobOutcome.Unknown, "not_finished", "the game kept saying the job is not finished");
+    }
+
+    /// <summary>After a collect without an answer: what the job makes and the cargo now has more of.</summary>
+    private async Task<bool> SeenInCargoAsync(Run r, CancellationToken ct)
+    {
+        if (r.Step is not { } step || r.CargoBeforeCollect is not { } before || await JobReads.CargoAsync(_client, ct).ConfigureAwait(false) is not { } now) return false;
+        r.Items.Clear();
+        foreach (var type in step.ExpectedOutputs.Select(o => o.TypeId).Distinct())
+            if (now.Totals.GetValueOrDefault(type) - before.Totals.GetValueOrDefault(type) is > 1e-6 and var more) r.Items[type] = more;
+        r.Early = r.JobBefore is { } j && j.Runs > 0 && j.RunsDone < j.Runs - 1e-9;
+        return r.Items.Count > 0;
     }
 
     private static void ReadCollected(Run r, JsonElement? res)

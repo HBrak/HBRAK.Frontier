@@ -165,7 +165,7 @@ public sealed partial class SafetySupervisor
         if (Bool(v, "warping") == true) _lastFlying = now;
         Good("get_vitals");
         HandleHull(Num(v, "hull_hp"), Num(v, "hull_damage"), now);
-        HandleFuel(Num(v, "fuel"), Num(v, "fuel_burn_per_minute"), now);
+        HandleFuel(Num(v, "fuel") is { } inUse ? inUse + (Num(v, "fuel_offline") ?? 0) : null, Num(v, "fuel_burn_per_minute"), now);      // bays switched off for a moment still hold their fuel
         if (_status.Level != SafetyLevel.Clear || _status.Cooling) WatchLaser();
     }
 
@@ -195,7 +195,22 @@ public sealed partial class SafetySupervisor
         }
         if (fuel >= reserve) { _fuelPending = false; return; }
         if (!_fuelPending) { _fuelPending = true; _nextVitals = now; return; }
-        if (Set("fuel", Effect.Conserve, $"fuel {fuel:0} kg under reserve {reserve:0} kg") && !_powerOff) Alert("fuel", "Fuel low: refuel or power down.");
+        if (Set("fuel", Effect.Conserve, $"fuel {fuel:0} kg under reserve {reserve:0} kg") && !_powerOff) _ = RefuelOrTellAsync();
+    }
+
+    /// <summary>The tank is the app's own work: the user hears of it only when the hold has nothing to fill it with (user, 2026-12-19).</summary>
+    private async Task RefuelOrTellAsync()
+    {
+        string why = "";
+        if (_ship is not null)
+            try
+            {
+                var r = await _ship.RefuelAsync(double.MaxValue, CancellationToken.None).ConfigureAwait(false);
+                if (r.Outcome == Jobs.JobOutcome.Done) return;
+                why = " Refuelling did not work: " + r.Message + ".";
+            }
+            catch (Exception e) when (e is not OutOfMemoryException) { why = " Refuelling did not work."; }
+        Alert("fuel", "Fuel low: refuel or power down." + why);
     }
 
     private void WatchLaser()

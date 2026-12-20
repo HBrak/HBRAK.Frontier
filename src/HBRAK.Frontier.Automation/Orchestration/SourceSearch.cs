@@ -66,6 +66,9 @@ public sealed partial class SourceSearch
     /// <summary>True = end between two places, so that work that needs a standing ship gets its turn.</summary>
     public Func<bool>? Yield { get; set; }
 
+    /// <summary>Places looked at since the program started.</summary>
+    public int Looked { get; private set; }
+
     /// <summary>True while the search rests after two unsafe leads with an attack (30 minutes in a safe place).</summary>
     public bool Paused => _time.GetUtcNow() < _pausedUntil;
 
@@ -109,7 +112,7 @@ public sealed partial class SourceSearch
     {
         if (l.SolarSystemId != w.Ship.SolarSystemId) return false;
         if (_places.LastVisit(l.Id) is { } v && now - v < Reusable) return false;
-        if (_places.IsBusy(l.Id, now)) return false;
+        if (_places.IsBusy(l.Id, now) || _places.IsHot(l.SolarSystemId, l.Position, now)) return false;
         if (Avoided(l.SolarSystemId, l.Position)) return false;
         double clearance = _config.Safety.ThreatClearanceM;
         return !_places.Threats.Any(t => !Pilot.IsUnknownGroup(t) && t.SolarSystemId == l.SolarSystemId && now - t.LastSeen < Reusable && Dist(t.Position, l.Position) <= clearance);
@@ -191,7 +194,7 @@ public sealed partial class SourceSearch
             if (!go.Arrived && NotSafeCodes.Contains(go.Code))
             {
                 // not safe at 30 km: the next lead
-                looked++;
+                looked++; Looked++;
                 unsafeCount++;
                 var hit = go.Code == "unsafe" || go.Message.Contains("attack", StringComparison.OrdinalIgnoreCase) || go.Message.Contains("lock", StringComparison.OrdinalIgnoreCase);
                 if (go.Code == "busy_at_destination") _places.MarkBusy(lead.Id);
@@ -212,12 +215,12 @@ public sealed partial class SourceSearch
                 if (go.Code.Contains("interrupt", StringComparison.OrdinalIgnoreCase)) return JobReport.Of(JobOutcome.Interrupted, go.Code, go.Message);
                 if (!CannotReachCodes.Contains(go.Code)) return JobReport.Of(JobOutcome.Blocked, go.Code, go.Message);
                 // this one lead cannot be reached from here: the next one, never the same again and again (live 2026-12-19)
-                looked++;
+                looked++; Looked++;
                 _places.RecordVisit(lead.Id, false, false);
                 _feed.Info($"A signal {Km(Dist(me, lead.Position))} km away cannot be reached ({go.Message}): trying the next one.");
                 continue;
             }
-            looked++;
+            looked++; Looked++;
 
             var verdict = await LookAsync(w, lead, ct).ConfigureAwait(false);
             if (!verdict.Safe)

@@ -73,6 +73,17 @@ public class TierTests
             seen > 0 ? new Dictionary<string, double> { [ore] = seen } : new Dictionary<string, double>(),
             mined > 0 ? new Dictionary<string, double> { [ore] = mined } : new Dictionary<string, double>(), mined > 0 ? 10 : 0, threats, lastThreat, T0, depleted);
 
+    /// <summary>User, 2026-12-19, on "Needs you: the base section is not fitted out yet": "Ok... but what does it need from me". Nothing.</summary>
+    [Fact]
+    public void A_base_section_that_is_not_fitted_out_yet_is_no_question_for_the_user()
+    {
+        var need = new BuildNeed(TierEngine.FoundBaseId, "base", NeedKind.FoundAssembly, "Root 04", 99225, 1, null, TierEngine.BaseNotFittedOut, "");
+        var tier = new TierResult("base", null, null, "", [], [], [], null!, [need], [], new Dictionary<string, DateTimeOffset>());
+        var plan = new Plan([], [], [], 0, [], []);
+        Assert.NotEqual(NextStepKind.AskUser, NextStepPicker.Pick(tier, plan, []).Kind);
+        Assert.Equal(NextStepKind.AskUser, NextStepPicker.Pick(tier with { Needs = [need with { Blocker = "something only a person can do" }] }, plan, []).Kind);
+    }
+
     private static NextStep Next(TierResult t, WorldSnapshot w, AutomationConfig? cfg = null)
     {
         var plan = Planner.Build(new PlannerInput(w, cfg ?? Shipped.Value, t.Goals, t.Limits, new HashSet<string>(), new Dictionary<(int, int, int), double>())).Plan;
@@ -91,17 +102,17 @@ public class TierTests
 
     // ------------------------------------------------------------------ the real config folder
 
-    private static readonly string[] ElevenIds = { "power-up", "get-moving", "leap", "leave-start", "ore-and-fuel", "more-room", "casting", "scout", "assembler", "base", "maintain" };
+    private static readonly string[] TierIds = { "power-up", "get-moving", "leap", "leave-start", "ore-and-fuel", "more-room", "casting", "scout", "assembler", "base", "ship-expansion-1", "ship-expansion-2", "ship-expansion-3", "ship-expansion-4", "ship-expansion-5", "ship-expansion-6", "ship-expansion-7", "base-2", "base-3", "relay", "maintain" };
 
     [Fact]
     public void C17_TierFilesLoadFromTheRealConfigFolder_NamesMatchIds_AndOrderIsByFileName()
     {
         var files = Directory.GetFiles(Path.Combine(Samples.FindRepoRoot(), "config", "tiers"), "*.yaml").Select(Path.GetFileNameWithoutExtension).OrderBy(x => x, StringComparer.Ordinal).ToList();
-        Assert.Equal(11, files.Count);                                                    // C6: eleven tiers
+        Assert.Equal(21, files.Count);                                                    // C6: eleven tiers
         Assert.Matches(@"^\d\d-", files[0]);
         var tiers = Shipped.Value.Tiers;
         Assert.Equal(files.Select(f => f![3..]), tiers.Select(t => t.Id));                  // <nn>-<id>.yaml
-        Assert.Equal(ElevenIds, tiers.Select(t => t.Id));
+        Assert.Equal(TierIds, tiers.Select(t => t.Id));
         Assert.All(tiers, t => Assert.False(string.IsNullOrWhiteSpace(t.Help)));
         Assert.Empty(tiers[^1].Milestone);
         Assert.All(tiers.Take(10), t => Assert.NotEmpty(t.Milestone));
@@ -169,7 +180,7 @@ public class TierTests
         Assert.Contains(t["assembler"].Keep, c => c.Check == "module_fitted" && c.Args["item"] == "Emergency Assembler" && c.Args["role"] == "any");
         // 10, 11
         Assert.Contains(t["base"].Blueprints, b => b.Role == "base");
-        foreach (var tier in new[] { "scout", "assembler", "base", "maintain" }) Assert.NotEmpty(t[tier].Blueprints.Single(b => b.Role == "ship").Modules);      // every late tier has a fitting goal
+        foreach (var tier in new[] { "scout", "assembler", "base", "ship-expansion-1", "ship-expansion-2", "ship-expansion-3", "ship-expansion-4", "ship-expansion-5", "ship-expansion-6", "ship-expansion-7", "base-2", "base-3", "relay", "maintain" }) Assert.NotEmpty(t[tier].Blueprints.Single(b => b.Role == "ship").Modules);      // every late tier has a fitting goal
         Assert.Empty(t["maintain"].Milestone);
     }
 
@@ -820,5 +831,60 @@ public class TierTests
         Assert.Equal(Truth.Unknown, ConditionEvaluator.Evaluate(Cond("can_fly"), w with { Ship = w.Ship with { MaxSpeed = null } }).Truth);
         Assert.Equal(Truth.False, ConditionEvaluator.Evaluate(Cond("module_fitted", ("item", "Cargo Hold"), ("role", "base")), w).Truth);       // never seen: False
         Assert.Equal(Truth.False, ConditionEvaluator.Evaluate(Cond("assembly", ("role", "base")), w).Truth);
+    }
+
+    // live 2026-12-19: the finished section lay in the Assembler while the app gathered parts for a second one
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_section_waits_for_its_parts_but_not_when_one_is_already_made(bool made)
+    {
+        var recipe = new Recipe(292, "Root 04", RecipeKind.Print, 9, 1, [4], [new RecipeInput(0, 98214, [98214], 1200, null, MaterialUnit.Units)], [new RecipeOutput(99225, 1, MaterialUnit.Units)]);
+        var start = Good();
+        var w = start with
+        {
+            Sections = [],
+            Recipes = [.. start.Recipes, recipe],
+            Facilities = [.. start.Facilities, new Facility(4, "Emergency Assembler", true, made ? new FacilityJob(1, 292, FacilityJobState.Ready, 1, 1, 0) : null)],
+        };
+        var t = Tier("s", [new Blueprint("ship", [], [new SectionWish(new ItemRef("Root 04", 99225), 1)])]);
+        var r = Eval(w, "s", cfg: Custom(t));
+        var need = r.Needs.SingleOrDefault(n => n.Kind == NeedKind.AddSection);
+        Assert.True(need is not null, r.TierId + " / " + r.Reason + " / " + string.Join("; ", r.Needs.Select(n => n.Explanation)));
+        Assert.Equal(made, need!.Blocker is null);
+        Assert.Equal(made, r.Goals.All(g => !g.Id.StartsWith("section-", StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData(1L, true)]       // one in another section does not count
+    [InlineData(2L, false)]
+    public void A_module_wished_for_a_section_counts_only_there(long fittedIn, bool wanted)
+    {
+        var start = Good();
+        var w = start with
+        {
+            Sections = [new SectionState(1, 98357, "Root 02", true, 1, 1, 9), new SectionState(2, 99225, "Root 04", false, 1, 1, 9)],
+            Modules = [.. start.Modules.Where(m => m.Name != "Hatch"), new ModuleState(77, 98838, "Hatch", "Utility", true, false, true, null, null) { Placement = new ModulePlacement(null, 0, 0, 0, fittedIn) }],
+            Cargo = [.. start.Cargo, start.Cargo[0] with { TypeId = 98838, Name = "Hatch", Quantity = 1 }],
+        };
+        var wish = new ModuleWish(new ItemRef("Hatch", 98838), 1, [], false, null) { In = new ItemRef("Root 04", 99225) };
+        var r = Eval(w, "s", cfg: Custom(Tier("s", [new Blueprint("ship", [wish], [])])));
+        var need = r.Needs.SingleOrDefault(n => n.Kind == NeedKind.InstallModule);
+        Assert.Equal(wanted, need is not null);
+        if (wanted) Assert.Equal(99225, need!.InSectionType);
+    }
+
+    [Fact]
+    public void Modules_for_a_section_are_wanted_one_after_the_other()
+    {
+        var start = Good();
+        var w = start with
+        {
+            Sections = [new SectionState(2, 99225, "Root 04", false, 1, 1, 9)],
+            Cargo = [.. start.Cargo, start.Cargo[0] with { TypeId = 98838, Name = "Hatch", Quantity = 1 }, start.Cargo[0] with { TypeId = 99029, Name = "Cargo Container", Quantity = 1 }],
+        };
+        ModuleWish In(string name, int type) => new(new ItemRef(name, type), 1, [], false, null) { In = new ItemRef("Root 04", 99225) };
+        var r = Eval(w, "s", cfg: Custom(Tier("s", [new Blueprint("ship", [In("Hatch", 98838), In("Cargo Container", 99029)], [])])));
+        Assert.Equal("Hatch", Assert.Single(r.Needs, n => n.Kind == NeedKind.InstallModule).ItemName);
     }
 }

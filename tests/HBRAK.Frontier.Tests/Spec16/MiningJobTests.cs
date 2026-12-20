@@ -79,7 +79,7 @@ public class MiningJobTests
     [Fact]
     public async Task P16_AC2_no_shade_sends_no_start_mining_and_is_blocked_no_shade()
     {
-        using var m = new MiningRig(sun: true);                                       // external 466 K at every star and every rock
+        using var m = new MiningRig(sun: true); m.World.ExternalSunK = 471;           // hotter than the hull can work in, at every star and every rock
         m.World.Stars.Add((40115853, new HBRAK.Frontier.Domain.Vec3(1e10, 0, 0)));
         m.AddBloomRock();
         var report = await m.Run(12);

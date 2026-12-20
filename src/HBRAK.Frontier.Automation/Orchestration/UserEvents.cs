@@ -19,6 +19,12 @@ public sealed record ShipRecovered(string Text) : UserEvent;
 public sealed record TribeMemberHostile(string Name) : UserEvent;
 public sealed record SearchFinished(bool Found, string What, string? Detail) : UserEvent;
 public sealed record BaseEvent(string Text) : UserEvent;
+/// <summary>A new big step: crafting, searching, mining, fitting (user, 2026-12-19: "not everything, but things like this").</summary>
+public sealed record Activity(string Text) : UserEvent
+{
+    /// <summary>When it will be ready, if the game says so.</summary>
+    public DateTimeOffset? EndsAt { get; init; }
+}
 /// <summary>Something blocks the app and needs one action from the user. Raised again whenever the request is repeated.</summary>
 public sealed record ProblemOpened(string Key, string Text) : UserEvent;
 public sealed record ProblemClosed(string Key) : UserEvent;

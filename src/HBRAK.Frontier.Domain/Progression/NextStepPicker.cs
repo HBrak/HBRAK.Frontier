@@ -54,7 +54,7 @@ public static class NextStepPicker
     /// <summary>Blockers that are not a question for the user: later milestones, errands waiting their turn, items nobody can hand out yet.</summary>
     private static bool IsWaiting(BuildNeed n)
         => n.Blocker != null && (n.Blocker.StartsWith("handled after", StringComparison.Ordinal) || n.Blocker.StartsWith("waits for errand", StringComparison.Ordinal)
-            || n.Blocker.StartsWith("not available yet", StringComparison.Ordinal));
+            || n.Blocker.StartsWith("not available yet", StringComparison.Ordinal) || n.Blocker == TierEngine.BaseNotFittedOut);
 
     private static string Lower(string s) => s.Length == 0 ? s : char.ToLowerInvariant(s[0]) + s[1..];
     private static string Fmt(double v) => Math.Round(v, 2).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);

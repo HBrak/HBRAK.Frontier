@@ -350,19 +350,20 @@ public class SupervisorTests
     // ---------------------------------------------------------------- the paths the author left untested
 
     [Fact]
-    public async Task S13_a_lost_lease_gives_hold_until_the_user_restarts()
+    public async Task S13_a_lost_lease_gives_hold_until_it_is_free_and_then_the_guard_takes_it_back_by_itself()
     {
         using var r = new SafetyRig();
         await Settle(r);
+        r.Rig.Lease.OtherHolds = true;
         r.Rig.Lease.Lose();
         await r.Advance(3);
         Assert.Equal(SafetyLevel.Hold, r.Sup.Status.Level);
         Assert.True(HasReason(r, "lease") || HasReason(r, "control"));
         await r.Advance(300);
         Assert.Equal(SafetyLevel.Hold, r.Sup.Status.Level);
-        r.Sup.Resume();
-        r.Rig.Lease.IsHeld = true;
+        r.Rig.Lease.OtherHolds = false;                 // live 2026-12-19: after a hang nobody held it, and the ship could not have fled
         await r.Advance(8);
+        Assert.True(r.Rig.Lease.IsHeld);
         Assert.Equal(SafetyLevel.Clear, r.Sup.Status.Level);
     }
 

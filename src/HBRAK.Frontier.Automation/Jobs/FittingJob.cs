@@ -43,10 +43,10 @@ public static class SpotChooser
     }
 }
 
-/// <summary>Installs a module that the blueprint (or an objective) wants and that lies in the cargo (spec 19). Shifts a fitted module aside when there is no room; never uninstalls anything.</summary>
+/// <summary>Installs a module that the blueprint (or an objective) wants and that lies in the cargo (spec 19). Shifts a fitted module aside when there is no room; a full hull (15 exterior modules) is a question to the user: may a switched-off one come off?</summary>
 public sealed partial class FittingJob(IGhostClient client, TimeProvider time, SnapshotLiveFacts? facts = null) : INeedHandler
 {
-    private const int MaxPages = 12, MaxSpots = 4;
+    private const int MaxPages = 12, MaxSpots = 16;
     private const string NoRoom = "there is no free room for it";
     private static readonly HashSet<int> Anchors = [99419, 99000];
 
@@ -123,12 +123,24 @@ public sealed partial class FittingJob(IGhostClient client, TimeProvider time, S
         return JobReport.Of(JobOutcome.Done, "installed", $"{placed} x {need.ItemName} installed");
     }
 
+    private async Task<HashSet<long>> SectionsOfAsync(int type, CancellationToken ct)
+    {
+        var r = await client.ReadAsync("list_sections", null, ct).ConfigureAwait(false);
+        return P(r.Result, "sections") is { ValueKind: JsonValueKind.Array } a ? a.EnumerateArray().Where(s => I(s, "type_id") == type).Select(s => GhostJson.ReadId(s.GetProperty("section_id"))).ToHashSet() : [];
+    }
+
     private async Task<JobReport> InstallOneAsync(BuildNeed need, CancellationToken ct)
     {
         if (await InCargoAsync(need, ct).ConfigureAwait(false) is not { } item) return JobReport.Of(JobOutcome.Blocked, "not_in_cargo", $"no {need.ItemName} is in the cargo");
         if (await ModulesAsync(ct).ConfigureAwait(false) is not { } before) return JobReport.Of(JobOutcome.Blocked, "read_failed", "the modules could not be read");
         var (spots, exterior, problem) = await SpotsAsync(item.Item, ct).ConfigureAwait(false);
-        if (problem == NoRoom && await MakeRoomAsync(item.Item, before.Select(m => (m.Id, m.Name, m.Group, m.Spot)).ToList(), need, ct).ConfigureAwait(false))
+        if (need.InSectionType is { } wanted)
+        {
+            var ids = await SectionsOfAsync(wanted, ct).ConfigureAwait(false);
+            spots = spots.Where(s => ids.Contains(s.SectionId)).ToList();
+            if (spots.Count == 0) return JobReport.Of(JobOutcome.Refused, "no_spot", $"{item.Name}: no free place in the wanted section");
+        }
+        else if (problem == NoRoom && await MakeRoomAsync(item.Item, before.Select(m => (m.Id, m.Name, m.Group, m.Spot)).ToList(), need, ct).ConfigureAwait(false))
             (spots, exterior, problem) = await SpotsAsync(item.Item, ct).ConfigureAwait(false);
         if (problem is not null) return JobReport.Of(JobOutcome.Refused, "no_spot", $"{item.Name}: {problem}");
         string group = before.FirstOrDefault(m => m.Type == item.Type).Group ?? (item.Name.Contains("Booster") || item.Name.Contains("Thruster") || item.Name.Contains("Engine") ? "Propulsion" : "");
@@ -139,6 +151,7 @@ public sealed partial class FittingJob(IGhostClient client, TimeProvider time, S
 
         int had = before.Count(m => m.Type == item.Type);
         string why = "";
+        bool asked = false;
         foreach (var s in ranked.Take(MaxSpots))
         {
             ct.ThrowIfCancellationRequested();
@@ -146,7 +159,13 @@ public sealed partial class FittingJob(IGhostClient client, TimeProvider time, S
             if (exterior) { args["facing"] = s.Facing; args["quarter_turns"] = s.Turn; } else args["rotation"] = s.Turn;
             var r = await client.ActAsync(exterior ? "install_exterior_module" : "install_module", args, new CommandIntent(IntentKind.Build, "install " + item.Name, need.Id), CancellationToken.None).ConfigureAwait(false);
             if (r.Outcome == GhostOutcome.Denied) return JobReport.Of(JobOutcome.Blocked, "denied", r.Error?.Message ?? "not allowed");
-            if (r.Outcome == GhostOutcome.GameRefused) { why = r.Error?.Message ?? "refused"; if (Told(r, "no_fit")) continue; return JobReport.Of(JobOutcome.Blocked, "refused", why); }
+            if (r.Outcome == GhostOutcome.GameRefused) { why = r.Error?.Message ?? "refused"; if (Told(r, "no_fit") || why.Contains("Blocked by", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!why.Contains("Too many exterior", StringComparison.OrdinalIgnoreCase)) return JobReport.Of(JobOutcome.Blocked, "refused", why);
+                if (asked || !await AskToTakeOffAsync(item.Name, item.Type, need, ct).ConfigureAwait(false)) return JobReport.Of(JobOutcome.Blocked, "hull_full", $"{item.Name}: {why}. A switched-off exterior module has to come off first");
+                asked = true;
+                r = await client.ActAsync("install_exterior_module", args.DeepClone().AsObject(), new CommandIntent(IntentKind.Build, "install " + item.Name, need.Id), CancellationToken.None).ConfigureAwait(false);
+                if (r.Outcome == GhostOutcome.GameRefused) { why = r.Error?.Message ?? "refused"; continue; }
+            }
             // ok, pending or unknown: the list of modules decides, the call is never repeated blindly
             for (int i = 0; i < 30; i++)
             {
@@ -160,6 +179,27 @@ public sealed partial class FittingJob(IGhostClient client, TimeProvider time, S
             return JobReport.Of(JobOutcome.Blocked, "not_seen", $"{item.Name} was sent but does not show as installed after 30 s");
         }
         return JobReport.Of(JobOutcome.Blocked, "no_fit", $"{item.Name} was refused at {Math.Min(MaxSpots, ranked.Count)} places: {why}");
+    }
+
+    private static readonly TimeSpan AskAgain = TimeSpan.FromHours(12);
+    private DateTimeOffset _saidNo = DateTimeOffset.MinValue;
+
+    /// <summary>Live 2026-12-19: the app tried the same container for half an hour and the user heard nothing. The command policy puts the question to the user; the module goes to the cargo.</summary>
+    private async Task<bool> AskToTakeOffAsync(string forItem, int forType, BuildNeed need, CancellationToken ct)
+    {
+        if (time.GetUtcNow() - _saidNo < AskAgain || await ModulesAsync(ct).ConfigureAwait(false) is not { } now) return false;
+        var off = now.Where(m => m is { Online: false, Spot.Facing: not null } && m.Type != forType && m.Name != "Hatch").OrderByDescending(m => m.Name == "Headlight").ToList();
+        if (off.Count == 0) return false;
+        var m0 = off[0];
+        var r = await client.ActAsync("uninstall_module", new JsonObject { ["module_id"] = GhostJson.WriteId(m0.Id) },
+            new CommandIntent(IntentKind.User, $"take off a switched-off {m0.Name} and keep it in the cargo, to make room for {forItem} (the hull takes 15 exterior modules)", need.Id), ct).ConfigureAwait(false);
+        if (r.Outcome == GhostOutcome.Denied) { _saidNo = time.GetUtcNow(); return false; }
+        for (int i = 0; i < 30; i++)
+        {
+            if (await ModulesAsync(ct).ConfigureAwait(false) is { } left && left.All(m => m.Id != m0.Id)) return true;
+            await Task.Delay(TimeSpan.FromSeconds(1), time, ct).ConfigureAwait(false);
+        }
+        return false;
     }
 
     /// <summary>A fitted Anchor comes online by itself and then holds the ship.</summary>

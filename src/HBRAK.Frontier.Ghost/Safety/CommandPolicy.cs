@@ -129,7 +129,7 @@ public sealed class CommandPolicy
             case "uninstall_module":
                 if (kind == IntentKind.Build && TryId(args, "module_id", out var uid) && _o.Facts is { } uf && uf.InstalledByApp(uid))
                     return Allow("a module the app installed itself");
-                return kind == IntentKind.User ? Ask("uninstall_module is irreversible") : Deny("uninstall_module is only for a user-initiated action");
+                return kind == IntentKind.User ? Ask("a module comes off the ship and goes to the cargo") : Deny("uninstall_module is only for a user-initiated action");
             case "use_item":
                 if (kind is not (IntentKind.Safety or IntentKind.Build)) return Deny("use_item is only for Safety or Build");
                 return TryId(args, "item_id", out var iid) && _o.Facts is { } rf && rf.IsRemedy(iid) ? Allow("a remedy") : Deny("use_item is only for a remedy item");
@@ -141,6 +141,15 @@ public sealed class CommandPolicy
                 if (!_o.RespawnWilderness) return Deny("respawning is not approved");
                 return TryIndex(args, "spawn_index", out _) && TryIndex(args, "method_index", out _)
                     ? Allow("waking up after a death") : Deny("respawn_at needs explicit spawn_index and method_index >= 0");
+            case "jettison" when kind != IntentKind.User && approved && args["item_ids"] is JsonArray { Count: > 0 } waste && !args.ContainsKey("item_id") && _o.Facts is { } wf
+                && waste.All(n => TryId(new JsonObject { ["i"] = n?.DeepClone() }, "i", out var wid) && wf.IsWaste(wid)):
+                return Allow("by-products above the limits the user set");
+            case "stack_all":           // merges equal stacks in the own hold; different properties stay apart
+                return kind == IntentKind.Production && !args.ContainsKey("ball_id") ? Allow("tidy the own hold") : Deny("stack_all is only for the own hold");
+            case "move_to_container":
+                return buildApproved ? Allow("between the own containers") : Deny("move_to_container needs a Build intent with an approved goal id");
+            case "merge_section" when buildApproved && TryId(args, "ball_id", out var mb) && _o.Facts is { } mf && mf.IsOwnBase(mb):
+                return Allow("the user's own base at its hidden place");
             case "merge_section":
                 return Ask("merge_section can shed sections and take over a whole Creation");
             // M5
@@ -151,6 +160,10 @@ public sealed class CommandPolicy
             case "plan_section":
                 return Ask($"{name} needs approval");
             // M7
+            case "detach_section" when !HasTrueFlag(args, "confirm"):      // without confirm the game only says what would leave
+                return buildApproved ? Allow("only asks what would leave") : Deny("detach_section needs a Build intent with an approved goal id");
+            case "detach_section" when buildApproved && TryId(args, "section_id", out var ds) && TryId(args, "connector_id", out var dc) && _o.Facts is { } df && df.IsOwnBaseJoint(ds, dc):
+                return Allow("the user's own base at its hidden place");
             case "detach_section":
             case "jettison_section":
             case "board_ship":

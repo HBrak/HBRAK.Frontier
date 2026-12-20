@@ -12,8 +12,9 @@ internal static class TierLoader
     private static readonly string[] CheckRoles = ["ship", "base", "any"];
     internal static readonly string[] ErrandNames = ["dock_supply", "loot_container", "cut_debris", "slingshot", "scout", "return_to_base"];
     private static readonly string[] ErrandKeys = ["name", "optional", "done_when", "pieces"];
-    private static readonly string[] ModuleKeys = ["item", "count", "online", "link_to", "charge"];
-    private static readonly string[] SectionKeys = ["item", "count"];
+    private static readonly string[] ModuleKeys = ["item", "count", "online", "link_to", "charge", "in", "parts"];
+    private static readonly string[] PartKeys = ["item", "count"];
+    private static readonly string[] SectionKeys = ["item", "count", "for", "girders", "plates"];
     private static readonly string[] BlueprintKeys = ["modules", "sections"];
     private static readonly string[] LimitKeys = ["recipes", "ores", "places"];
     private static readonly string[] ItemKeys = ["name", "type_id"];
@@ -284,6 +285,20 @@ internal static class TierLoader
         return null;
     }
 
+    private static Dictionary<int, double> ReadParts(MapReader m, IssueSink sink)
+    {
+        var parts = new Dictionary<int, double>();
+        if (m.Has("parts") && !m.Has("in")) m.Error("parts", "parts are for a module that the base makes: it needs 'in' as well");
+        if (m.Seq("parts") is { } seq)
+            foreach (var node in seq.Children)
+                if (MapReader.Open(node, m.P("parts"), sink, PartKeys) is { } p)
+                {
+                    if (ReadItem(p, "item", sink) is not { TypeId: int type } || p.Number("count", required: true, min: 0, minExclusive: true) is not { } count) p.Error("item", "a part needs a type_id and a count");
+                    else parts[type] = count;
+                }
+        return parts;
+    }
+
     private static List<Blueprint> ReadBlueprints(MapReader top, IssueSink sink)
     {
         var res = new List<Blueprint>();
@@ -320,7 +335,7 @@ internal static class TierLoader
                         }
                     string? charge = null;
                     if (m.Has("charge") && !MapReader.IsNull(m.Get("charge"))) charge = m.Str("charge")?.Trim();
-                    if (item != null) modules.Add(new ModuleWish(item, count, links, online, charge));
+                    if (item != null) modules.Add(new ModuleWish(item, count, links, online, charge) { In = m.Has("in") ? ReadItem(m, "in", sink) : null, Parts = ReadParts(m, sink) });
                 }
             var sections = new List<SectionWish>();
             var sseq = rm.Seq("sections");
@@ -332,7 +347,12 @@ internal static class TierLoader
                     ItemRef? item = m.Has("item") ? ReadItem(m, "item", sink) : null;
                     if (!m.Has("item")) m.Error("item", "missing required key 'item'");
                     int count = m.Int("count", min: 1, max: 100) ?? 1;
-                    if (item != null) sections.Add(new SectionWish(item, count));
+                    if (item != null) sections.Add(new SectionWish(item, count) 
+                    {
+                        ForBase = m.Str("for") == "base",
+                        Parts = new[] { (Type: 99446, Count: m.Int("girders", min: 1, max: 10_000)), (Type: 98214, Count: m.Int("plates", min: 1, max: 100_000)) }
+                            .Where(p => p.Count is not null).ToDictionary(p => p.Type, p => (double)p.Count!.Value),
+                    });
                 }
             res.Add(new Blueprint(role, modules, sections));
         }

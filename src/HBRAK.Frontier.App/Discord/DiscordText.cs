@@ -12,6 +12,13 @@ public static partial class DiscordText
     [GeneratedRegex(@"[A-Za-z0-9_\-]{20,32}\.[A-Za-z0-9_\-]{5,8}\.[A-Za-z0-9_\-]{25,}")]
     private static partial Regex TokenShape();
 
+    /// <summary>Discord itself counts this down, in the reader's own time zone: "in 5 minutes (20:15)".</summary>
+    public static string Countdown(DateTimeOffset at)
+    {
+        var t = at.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return $"<t:{t}:R> (<t:{t}:t>)";
+    }
+
     /// <summary>For a name or other value from the game: control characters out, links out, cut to <paramref name="max"/>, then escaped.</summary>
     public static string Plain(string? s, int max = 100)
     {

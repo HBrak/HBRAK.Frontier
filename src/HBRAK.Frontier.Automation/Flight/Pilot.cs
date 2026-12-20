@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using HBRAK.Frontier.Automation.Orchestration;
 using HBRAK.Frontier.Automation.Places;
+using HBRAK.Frontier.Automation.Jobs;
 using HBRAK.Frontier.Automation.World;
 using HBRAK.Frontier.Domain;
 using HBRAK.Frontier.Domain.Locating;
@@ -28,6 +29,12 @@ public sealed partial class Pilot : IPilot
     public const double ShadeGapM = 350;
     public const double ShadeCoolBelowK = 300;
     public const double NoShadeNeededBelowK = 400;
+    /// <summary>For work, not for cooling: hotter outside than this only in the shade. It was 468 for the heavy ship, whose hull settled 13 K above the outside (2026-12-19);
+    /// without the factory Section the hull ran on to 72 K above it and the pilot was hurt (live 2026-12-20).</summary>
+    public const double SunWorkBelowK = 440;
+    /// <summary>In full sunlight at such a place (450 K or more outside) a beam starts only under this hull temperature, else from the shade: 10 s of two lasers add 9 K up to 35 s later, and the game client can hang that long (live 2026-12-19).</summary>
+    public const double SunWorkHullK = 440;
+    public const double HotOutsideK = 450;
     public const double MinShadeRockRadiusM = 75;
     public const double LookFromM = 30_000;
     public const double PilotClearanceM = 50_000;
@@ -124,6 +131,8 @@ public sealed partial class Pilot : IPilot
                 if (Vec(l, "direction") is { } d) rays.Add((Unit(d), Get(l, "ball_id") is null && Get(l, "distance") is null && Bool(l, "clear") != false));
         bool Free(Vec3 dir) => rays.Count == 0 || rays.MaxBy(r => Dot(r.Dir, dir)).Free;
         var f = await ReadAsync("get_flight_input", null, ct).ConfigureAwait(false);
+        if (Bool(f, "suppressed") == true)      // someone is near: free the stick now, not when the Leap is needed
+            await _client.ActAsync("cast_abort", null, new CommandIntent(IntentKind.Safety, "free the stick", null, CallPriority.Safety), ct).ConfigureAwait(false);
         if (Vec(f, "forward") is { } nose && Dot(Unit(nose), away) >= ReadyDot && Free(Unit(nose))) return true;
         var dirOut = away;
         if (!Free(away) && rays.Any(r => r.Free)) dirOut = rays.Where(r => r.Free).MaxBy(r => Dot(r.Dir, away)).Dir;
@@ -293,6 +302,24 @@ public sealed partial class Pilot : IPilot
 
     // ------------------------------------------------------------------ go
 
+    /// <summary>The reason of a trip that is meant to take the base along.</summary>
+    public const string TakeAlong = "bring the base back";
+    private const double ClearOfOwnM = 2_000;
+
+    /// <summary>A cast takes along what stands right beside the ship (live 2026-12-19: it carried the base off its hidden place). Own things are left well alone first; only an escape does not wait. Null = clear.</summary>
+    private async Task<TravelResult?> KeepClearAsync(Vec3 here, CommandIntent intent, CancellationToken ct)
+    {
+        if (intent.Kind == IntentKind.Safety || intent.Reason == TakeAlong) return null;
+        async Task<bool> BesideAsync()
+        {
+            var near = await ReadAsync("list_nearby", new JsonObject { ["distance"] = ClearOfOwnM, ["mine"] = true }, ct).ConfigureAwait(false);
+            return JobJson.Arr(near, "objects").Any(o => JobJson.Str(o, "category_name") == "Ship" && JobJson.Str(o, "owner_name") is not null && JobJson.Num(o, "distance") is { } d && d < ClearOfOwnM);
+        }
+        if (!await BesideAsync().ConfigureAwait(false)) return null;
+        await FlyAsync(new Vec3(here.X, here.Y, here.Z + ClearOfOwnM + 1_000), 200, intent, ct).ConfigureAwait(false);
+        return await BesideAsync().ConfigureAwait(false) ? Fail("base_beside", "the base is right beside the ship: a cast would take it along") : null;
+    }
+
     private async Task<TravelResult> GoCoreAsync(Vec3 point, double gap, CommandIntent intent, CancellationToken ct)
     {
         Vec3? via = null;
@@ -356,12 +383,19 @@ public sealed partial class Pilot : IPilot
         return Fail("too_many_legs", "the destination was not reached in 14 legs");
     }
 
+    private const double ShortCastM = 800_000;
+    private double _castTooShortM;
+
     /// <summary>One leg by the way Route.Choose gives. "look_again" means a Leap or hop leg ended and the loop should look again.</summary>
     private async Task<TravelResult> LegAsync(Vec3 target, double gap, WorldSnapshot w, CommandIntent intent, CancellationToken ct)
     {
+        // a cast can leave the stick locked: the ship neither turns nor leaps until it is freed (live 2026-12-19, for minutes)
+        if (await IsSuppressedAsync(ct).ConfigureAwait(false))
+            return await UnstickAsync(intent, ct).ConfigureAwait(false) ? new TravelResult(false, "look_again", "the stick was locked and is free again") : Fail("wedged", "the flight input is suppressed and the unstick routine did not free the ship");
         var here = w.Ship.Position!.Value;
         var d = ResourceLocator.Distance(here, target);
         var mode = Route.Choose(Math.Max(0, d - gap), w, _config, out var why);
+        if (mode == TravelMode.Hop && d <= _castTooShortM && w.CanLeap == true) { mode = TravelMode.Leap; why = "too near for a cast, Leap in legs"; }
         _log.Write("note", new JsonObject { ["text"] = "pilot leg", ["mode"] = mode.ToString(), ["distance"] = d, ["why"] = why });
         switch (mode)
         {
@@ -371,6 +405,12 @@ public sealed partial class Pilot : IPilot
                 return leap.Arrived ? new TravelResult(false, "look_again", leap.Message) : leap;
             case TravelMode.Hop:
                 var hop = await HopCoreAsync(target, intent, ct).ConfigureAwait(false);
+                if (hop.Code == "arrival_low" && d <= ShortCastM && w.CanLeap == true)
+                {
+                    // a short cast often gets no chance to arrive (live 2026-12-19: 0 at 177 and 535 km; also near a rock): leap there in legs
+                    _castTooShortM = Math.Max(_castTooShortM, d);
+                    goto case TravelMode.Leap;
+                }
                 return hop.Arrived ? new TravelResult(false, "look_again", hop.Message) : hop;
             default: return Fail("no_way", why);
         }
@@ -379,8 +419,33 @@ public sealed partial class Pilot : IPilot
     /// <summary>Fly: fly_to, then poll get_flight_input every 2.5 s until guided.flight is null. Success only if guided.last_end starts with "arrived".</summary>
     private async Task<TravelResult> FlyAsync(Vec3 target, double gap, CommandIntent intent, CancellationToken ct)
     {
+        var r = await FlyOnceAsync(target, gap, intent, ct).ConfigureAwait(false);
+        if (r.Arrived || !await HemmedInAsync(ct).ConfigureAwait(false)) return r;
+        // straight lines, without the autopilot looking for a way round: up worked at once where 24 detours had not (live 2026-12-20)
+        for (int i = 0; i < 4; i++)
+        {
+            var f = await ReadAsync("get_flight_input", null, ct).ConfigureAwait(false);
+            if (f is null || Vec(f, i < 2 ? "up" : "forward") is not { } dir || await ShipAsync(ct).ConfigureAwait(false) is not { } ship) return r;
+            double m = i % 2 == 0 ? StepAwayM : -StepAwayM;
+            if ((await FlyOnceAsync(Add(ship.Position, dir, m), 100, intent, ct, false).ConfigureAwait(false)).Arrived) return await FlyOnceAsync(target, gap, intent, ct).ConfigureAwait(false);
+        }
+        return r;
+    }
+
+    /// <summary>The autopilot gave up at something the ship touches, as the base it just let go of.</summary>
+    private async Task<bool> HemmedInAsync(CancellationToken ct)
+    {
+        var f = await ReadAsync("get_flight_input", null, ct).ConfigureAwait(false);
+        return f is not null && Get(f, "guided") is { } guided && Str(guided, "last_end")?.StartsWith("blocked", StringComparison.OrdinalIgnoreCase) == true
+            && Get(guided, "blocked_by") is { ValueKind: JsonValueKind.Object } by && Str(by, "cause") == "no_way_round" && (Num(by, "distance") is not { } m || m < TouchingM);
+    }
+
+    private const double TouchingM = 100, StepAwayM = 800;
+
+    private async Task<TravelResult> FlyOnceAsync(Vec3 target, double gap, CommandIntent intent, CancellationToken ct, bool goAround = true)
+    {
         var start = await ShipAsync(ct).ConfigureAwait(false);
-        var r = await _client.ActAsync("fly_to", Target(target, gap), intent, ct).ConfigureAwait(false);
+        var r = await _client.ActAsync("fly_to", Target(target, gap, goAround), intent, ct).ConfigureAwait(false);
         if (r.Outcome != GhostOutcome.Ok) return Fail("fly_" + Code(r), r.Error?.Message ?? "fly_to refused");
         var t0 = _time.GetTimestamp();
         var limit = TimeSpan.FromSeconds(Math.Min(MaxFly.TotalSeconds, (start is { } s ? ResourceLocator.Distance(s.Position, target) / 40 : 600) + 60));
@@ -420,6 +485,10 @@ public sealed partial class Pilot : IPilot
         var heat = await HeatAsync(ct).ConfigureAwait(false);
         if (heat is { } h && h.Internal + LeapHeatKPerMetre * d > LeapHeatLimitK)
         {
+            // a cast adds no heat: at a hot place it takes the ship there when the Leap would overheat it (live 2026-12-19)
+            // a short hop lands within about 10 m (1,500 km away, quote of 2026-12-20), a long cast within 160 km: so it also goes right into the shade, as a way to cool down too
+            if (h.External >= HotOutsideK && w.CanCast == true && _config.Travel.AllowHop
+                && await HopCoreAsync(point, intent, ct).ConfigureAwait(false) is { Arrived: true } hop) return Ok("hopped", hop.Message);
             if (h.Internal > _config.Safety.HeatResumeK && !_shading)    // never a shade trip inside a shade trip: leap as far as the heat allows
             {
                 var cool = await ShadeCoreAsync(null, intent, ct).ConfigureAwait(false);
@@ -643,7 +712,8 @@ public sealed partial class Pilot : IPilot
     private async Task<TravelResult> ShadeInnerAsync(long? ballId, CommandIntent intent, CancellationToken ct)
     {
         // a cool site (under about 450 K) needs no shade at all
-        if (await HeatAsync(ct).ConfigureAwait(false) is { } h0 && h0.External < NoShadeNeededBelowK)
+        if (await HeatAsync(ct).ConfigureAwait(false) is { } h0 && (h0.External < NoShadeNeededBelowK
+            || (intent.Kind != IntentKind.Safety && h0.External < SunWorkBelowK)))
             return Ok("no_shade_needed", $"the outside is only {h0.External:0} K here");
         var w = await WorldAsync(ct).ConfigureAwait(false);
         if (w?.Ship.Position is not { } me) return Fail("no_snapshot", "ship position unknown");

@@ -67,6 +67,24 @@ public sealed class FilePlacesStore : IPlacesStore
         lock (_lock) { _busy[placeId] = _time.GetUtcNow() + BusyFor; Save(); }
     }
 
+    // kept with the busy marks, as "hot|system|x|y|z": same life, same file
+    public void MarkHot(int solarSystemId, Vec3 at)
+    {
+        lock (_lock)
+        {
+            _busy[string.Create(System.Globalization.CultureInfo.InvariantCulture, $"hot|{solarSystemId}|{at.X:0}|{at.Y:0}|{at.Z:0}")] = _time.GetUtcNow() + TimeSpan.FromHours(12);
+            Save();
+        }
+    }
+
+    public bool IsHot(int solarSystemId, Vec3 at, DateTimeOffset now)
+    {
+        lock (_lock)
+            return _busy.Any(b => now < b.Value && b.Key.Split('|') is ["hot", var sys, var x, var y, var z]
+                && int.Parse(sys, System.Globalization.CultureInfo.InvariantCulture) == solarSystemId
+                && Domain.Locating.ResourceLocator.Distance(at, new Vec3(double.Parse(x, System.Globalization.CultureInfo.InvariantCulture), double.Parse(y, System.Globalization.CultureInfo.InvariantCulture), double.Parse(z, System.Globalization.CultureInfo.InvariantCulture))) <= IPlacesStore.HotSpotM);
+    }
+
     public bool IsBusy(string placeId, DateTimeOffset now)
     {
         lock (_lock) return _busy.TryGetValue(placeId, out var until) && now < until;

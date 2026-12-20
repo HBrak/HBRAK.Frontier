@@ -24,6 +24,7 @@ internal interface IChatShip
     Task<ApiResult> RunQueueAsync();
     Task<ApiResult> StopAsync();
     Task<ApiResult> ParkAsync();
+    Task<ApiResult> FleeAsync();
     Task<ApiResult> TakeOverAsync();
     Task<ApiResult> ResumeAsync();
     Task<ApiResult> SkipAsync();
@@ -34,6 +35,8 @@ internal interface IChatShip
     /// <summary>The game's own open objectives; null = not readable now.</summary>
     Task<Objectives?> ObjectivesAsync(CancellationToken ct);
     JsonArray Items(string query);
+    JsonArray Bases() => [];
+    Task<ApiResult> SetHomeAsync(int number) => Task.FromResult(ApiResult.Bad("There is no such base."));
     Task<IReadOnlyList<PlaceChoice>> DocksAsync(CancellationToken ct);
     Task<IReadOnlyList<PlaceChoice>> SitesAsync(CancellationToken ct);
 }
@@ -42,14 +45,14 @@ internal interface IChatShip
 internal sealed class ChatCommands(IChatShip ship, TimeProvider time)
 {
     public const string Help = "**Commands**\n`status` - what the ship is doing\n`inventory` - what is in the hold\n`next` - what is left to the next milestone\n`objectives` - the game's own objectives\n`auto on` / `auto off`\n`run` - start the queued jobs\n`stop` - stop now\n`park` - park, switch off and stop\n"
-        + "`dock` - choose a dock\n`undock`\n`go` - choose a place to fly to\n`get 5000 iron`\n`search inkstone`\n`home` - back to the base\n`rest` - switch the ship off\n"
+        + "`dock` - choose a dock\n`undock`\n`go` - choose a place to fly to\n`get 5000 iron`\n`search inkstone`\n`home` - back to the base\n`bases` - your bases; `set home 2` - choose the one to work from\n`rest` - switch the ship off\n"
         + "`jobs` / `skip`\n`take over` / `resume` - you fly, or the app flies\n`logout` - about logging out";
     /// <summary>The same commands as Discord's own "/" list.</summary>
     public static readonly IReadOnlyList<SlashCommand> Slash =
     [
         new("status", "What the ship is doing"), new("inventory", "What is in the hold"), new("next", "What is left to the next milestone"), new("objectives", "The game's own objectives"), new("jobs", "The waiting jobs"),
         new("auto", "Let the app play by itself", "mode", "on or off", true, ["on", "off"]), new("run", "Start the queued jobs"), new("skip", "Skip the running job"),
-        new("stop", "Stop everything now"), new("park", "Park, switch off and stop"), new("rest", "Switch the ship off"),
+        new("flee", "Panic: leap away at once, then cast far away"), new("stop", "Stop everything now"), new("park", "Park, switch off and stop"), new("rest", "Switch the ship off"),
         new("dock", "Choose a dock"), new("undock", "Leave the dock"), new("go", "Choose a place to fly to", "place", "Part of the name"),
         new("get", "Get a material or item", "what", "Amount and name, like: 5000 iron", true), new("search", "Search for an ore", "ore", "Name of the ore, like: inkstone", true),
         new("home", "Back to the base"), new("takeover", "You fly, the app keeps off"), new("resume", "The app flies again"), new("help", "All commands"),
@@ -66,11 +69,14 @@ internal sealed class ChatCommands(IChatShip ship, TimeProvider time)
         string word = sp < 0 ? low : low[..sp], rest = sp < 0 ? "" : t[(sp + 1)..].Trim();
         switch (low)
         {
+            case "bases": return (Bases(), []);
             case "take over" or "takeover": return (Say(await ship.TakeOverAsync().ConfigureAwait(false), "You are flying. Type `resume` to give control back."), []);
             case "auto on": return (Say(await ship.AutoAsync(true).ConfigureAwait(false), "Auto mode is on."), []);
             case "auto off": return (Say(await ship.AutoAsync(false).ConfigureAwait(false), "Auto mode is off. Only your own jobs run now."), []);
             case "log out" or "logoff" or "log off": word = "logout"; break;
         }
+        if (low.StartsWith("set home ", StringComparison.Ordinal))
+            return int.TryParse(low[9..].Trim(), out int n) ? (Say(await ship.SetHomeAsync(n).ConfigureAwait(false), $"Base {n} is home now."), []) : ("Type a number, like `set home 2`. `bases` shows them.", []);
         switch (word)
         {
             case "help" or "?" or "commands" or "start": return (Help, []);
@@ -91,11 +97,12 @@ internal sealed class ChatCommands(IChatShip ship, TimeProvider time)
             case "auto": return ("Type `auto on` or `auto off`.", []);
             case "run": return (Say(await ship.RunQueueAsync().ConfigureAwait(false), "The queue is running."), []);
             case "stop": return (Say(await ship.StopAsync().ConfigureAwait(false), "Stopped."), []);
+            case "flee" or "panic" or "run away": return (Say(await ship.FleeAsync().ConfigureAwait(false), "Leaving now: leap first, then a cast to another place."), []);
             case "park": return (Say(await ship.ParkAsync().ConfigureAwait(false), "Parking, then switching off."), []);
             case "resume": return (Say(await ship.ResumeAsync().ConfigureAwait(false), "The app flies again."), []);
             case "skip": return (Say(await ship.SkipAsync().ConfigureAwait(false), "Skipped. The job waits at the end of the queue."), []);
             case "jobs" or "queue": return (Jobs(), []);
-            case "home": return (await JobAsync("home", null, null, 0, "Going home").ConfigureAwait(false), []);
+            case "home" or "base" or "go to base": return (await JobAsync("home", null, null, 0, "Going home").ConfigureAwait(false), []);
             case "rest" or "off": return (await JobAsync("rest", null, null, 0, "Parking if it is hot, then switching off").ConfigureAwait(false), []);
             case "undock": return (await JobAsync("undock", null, null, 0, "Undocking").ConfigureAwait(false), []);
             case "logout": return ("The game gives apps no way to log out, so I cannot do that. `park` stops everything and switches the ship off; the ship stays in space.", []);
@@ -186,6 +193,12 @@ internal sealed class ChatCommands(IChatShip ship, TimeProvider time)
         return Say(await ship.RunQueueAsync().ConfigureAwait(false), DiscordText.Escape(what) + ". Type `status` to see how it goes.");
     }
 
+    private string Bases()
+    {
+        var all = ship.Bases();
+        return all.Count == 0 ? "There is no base yet." : "**Bases**" + string.Concat(all.Select(b => $"\nBase {b!["number"]}, system {b["system"]}{((bool?)b["home"] == true ? " (home)" : "")}{((bool?)b["missing"] == true ? ", not found any more" : "")}"));
+    }
+
     private static string Say(ApiResult r, string ok) => r.Status == 200 ? ok : DiscordText.Escape((string?)r.Body?["error"] ?? "That did not work.");
 
     private string Status()
@@ -197,6 +210,12 @@ internal sealed class ChatCommands(IChatShip ship, TimeProvider time)
         b.Append("**").Append(DiscordText.Escape((string?)s["now"]?["title"] ?? (active ? "Waiting for work" : "Nothing is running"))).Append("**");
         foreach (var step in (s["now"]?["steps"] as JsonArray ?? []).OfType<JsonObject>().Take(8))
             b.Append('\n').Append((string?)step["state"] switch { "done" => "[x] ", "doing" => "[>] ", "failed" => "[!] ", _ => "[ ] " }).Append(DiscordText.Escape((string?)step["text"] ?? ""));
+        foreach (var job in (s["alongside"] as JsonArray ?? []).OfType<JsonObject>().Take(6))
+        {
+            b.Append("\n- ").Append(DiscordText.Escape((string?)job["title"] ?? "a job"));
+            if ((double?)job["total"] is { } runs && runs > 1) b.Append(CultureInfo.InvariantCulture, $" ({runs:0} runs)");
+            if (DateTimeOffset.TryParse((string?)job["endsAt"], CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var ends)) b.Append(", ready ").Append(DiscordText.Countdown(ends));
+        }
         if (s["ship"] is JsonObject sh)
         {
             string N(string k) => (double?)sh[k] is { } v ? v.ToString("#,0", CultureInfo.InvariantCulture) : "?";

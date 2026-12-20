@@ -46,7 +46,8 @@ public sealed partial class Pilot
 
     public async Task<IReadOnlyList<long>> FindCoolSitesAsync(CancellationToken ct)
     {
-        var cool = (await NaturalSitesAsync(SiteToleranceM, CoolSitesAsked, ct).ConfigureAwait(false)).Where(s => s.Site.Kelvin < NoShadeNeededBelowK).ToList();
+        // live 2026-12-20: fled 530 km, the nearest "other" site was the one with the attackers; real other sites are many million km away
+        var cool = (await NaturalSitesAsync(1_000_000_000, CoolSitesAsked, ct).ConfigureAwait(false)).Where(s => s.Site.Kelvin < NoShadeNeededBelowK).ToList();
         return cool.Where(s => s.Visited).Concat(cool.Where(s => !s.Visited)).Take(3).Select(s => s.Site.Id).ToList();
     }
 
@@ -97,6 +98,8 @@ public sealed partial class Pilot
             if (w.CanCast != true) return Fail("cannot_cast", w.CanCast is null ? "movement unknown: main power is off" : "no working cast module (needs a Torchlighter and a Cast Torch)");
             if (w.Heat is { } heat && heat.InternalK > HopMaxInternalK) return Fail("too_hot", "the hull is too hot to cast");
             if (w.Ship.Position is not { } here) return Fail("no_position", "ship position unknown");
+
+            if (cast == 1 && await KeepClearAsync(here, intent, ct).ConfigureAwait(false) is { } tooNear) return tooNear;
 
             var remaining = aim is { } a ? ResourceLocator.Distance(here, a) : double.MaxValue;
             if (aim is not null && remaining <= HopToleranceM) return Ok("arrived", "already there");

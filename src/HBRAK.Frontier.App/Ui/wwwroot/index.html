@@ -17,6 +17,8 @@
     </div>
     <div class="controls">
       <button id="auto" class="switch" role="switch" aria-checked="false"><span class="knob"></span><span id="autoLabel">Auto mode off</span></button>
+      <button id="flee" class="danger" title="Leap away at once, then cast to another place">Flee now</button>
+      <button id="gobase" title="Fly to the base. Before there is one: to the last safe place">Go to base</button>
       <button id="takeover" hidden>Take over</button>
       <button id="park">Park and stop</button>
       <button id="stop" class="danger">Stop</button>
@@ -88,6 +90,11 @@
       <button class="primary">Add to queue</button>
     </form>
     <p id="addMsg" role="status" class="sub"></p>
+  </section>
+
+  <section class="card" id="basesCard" aria-labelledby="basesH" hidden>
+    <h2 id="basesH">Bases</h2>
+    <ul id="bases" class="plain"></ul>
   </section>
 
   <section class="card" id="tierCard" hidden>

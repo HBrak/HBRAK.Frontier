@@ -17,6 +17,8 @@ public interface IProductionJob : IInterruptible
 {
     Task<JobReport> RunAsync(PlanStep step, CancellationToken ct);
     Task<JobReport> CollectAsync(long facilityId, CancellationToken ct);
+    /// <summary>The m3 a finished job needs, when the game said that it does not fit in the hold.</summary>
+    double? NeedsRoom(long? jobId) => null;
 }
 
 /// <summary>Handles one or more kinds of blueprint needs (also implemented by units 18-21).</summary>

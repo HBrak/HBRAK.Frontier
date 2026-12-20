@@ -90,6 +90,7 @@ internal sealed class GoalSearch
                     if (string.Equals(o, name, StringComparison.OrdinalIgnoreCase) || o == type.ToString(CultureInfo.InvariantCulture)) { res = true; break; }
                 if (res) break;
             }
+            res |= _in.KnownOres?.Contains(name) == true;
         }
         _sourceCache[type] = res;
         return res;
@@ -102,8 +103,21 @@ internal sealed class GoalSearch
 
     // ------------------------------------------------------------------ run
 
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    /// <summary>Many small stacks give too many ways to share an input between materials (live 2026-12-19: no route for 300 Girders with 30 Bloom aboard, the printers stood still).
+    /// Then a second search takes one material for each input.</summary>
     public SState? Run()
+    {
+        var found = Search(out bool capped);
+        if (found is not null || !capped) return found;
+        _oneMaterial = true;
+        _queue.Clear();
+        return Search(out _);
+    }
+
+    private bool _oneMaterial;
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private SState? Search(out bool capped)
     {
         int goalType = _gi.Type;
         var root = new Need
@@ -117,7 +131,7 @@ internal sealed class GoalSearch
         var finished = new List<SState>();
         SState? first = null;
         int expansions = 0;
-        bool capped = false;
+        capped = false;
         while (_queue.TryDequeue(out var s, out _))
         {
             if (first != null && Cost.Cmp12(s, first) > 0) break;
@@ -133,8 +147,8 @@ internal sealed class GoalSearch
         }
         if (finished.Count == 0)
         {
-            if (capped) Note($"{_run.Name(goalType)}: search limit reached without a complete route");
-            else if (Problems.Count == 0) Note($"{_run.Name(goalType)}: no way to make it was found");
+            if (capped && _oneMaterial) Note($"{_run.Name(goalType)}: search limit reached without a complete route");
+            else if (!capped && Problems.Count == 0) Note($"{_run.Name(goalType)}: no way to make it was found");
             return null;
         }
         if (capped) Note($"{_run.Name(goalType)}: search limit reached, using the best route found so far");
@@ -191,6 +205,14 @@ internal sealed class GoalSearch
         FitLimit = trait.Fit == null ? null : trait.Fit.GetValueOrDefault(type), FitKey = (trait.ConsumerRecipeId, trait.InputIndex, type),
     };
 
+    /// <summary>The game gives every stack of a type to the first input it fits: one type never feeds two inputs of the same job (live 2026-12-19: Girder with Nickel-iron twice was refused).</summary>
+    private static bool UsedByOtherInput(SState s, Need trait, int type)
+    {
+        for (var n = s.Choices; n != null; n = n.Next)
+            if (n.Use == trait.ConsumerUse && n.InputIndex != trait.InputIndex && n.TypeId == type) return true;
+        return false;
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void ExpandTrait(SState s, Need need, NeedNode? rest)
     {
@@ -199,6 +221,7 @@ internal sealed class GoalSearch
         foreach (int c in need.Candidates)
         {
             if (Array.IndexOf(need.ForTypes, c) >= 0 || Array.IndexOf(need.Exclude, c) >= 0) continue;
+            if (UsedByOtherInput(s, need, c)) continue;
             double fa = Factor(need.ConsumerRecipeId, c, need.ConsumerOut);
             if (fa <= 0 || fa < need.MinF - 1e-12) continue;
             double perKg = need.PerRun, qty = need.Quantity;
@@ -230,7 +253,7 @@ internal sealed class GoalSearch
             child.Choices = new ChoiceNode(need.ConsumerUse, need.InputIndex, c, qty, s.Choices);
             Push(child);
 
-            if (anyFull || cover < 1 || cover >= need.Runs - 1e-9) continue;
+            if (_oneMaterial || anyFull || cover < 1 || cover >= need.Runs - 1e-9) continue;
             double part = Math.Min(cover * perKg, avail);
             var restNeed = new Need
             {

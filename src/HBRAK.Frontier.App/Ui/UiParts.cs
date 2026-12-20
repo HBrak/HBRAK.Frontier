@@ -30,12 +30,16 @@ internal interface ISession : IAsyncDisposable
     Task<ApiResult> SkipAsync();
     Task<ApiResult> StopAsync();
     Task<ApiResult> ParkAsync();
+    Task<ApiResult> FleeAsync();
     Task<ApiResult> TakeOverAsync();
     Task<ApiResult> ResumeAsync();
     Task<ApiResult> AnswerAsync(string id, int index);
     Task<ApiResult> ConnectAsync(string action);
     JsonArray Items(string query);
     JsonArray Places();
+    /// <summary>The user's bases: number, system, home. Never the position: it is secret.</summary>
+    JsonArray Bases() => [];
+    Task<ApiResult> SetHomeAsync(int number) => Task.FromResult(ApiResult.Bad("There is no such base."));
 }
 
 /// <summary>The messages shown at the bottom of the page: the last 200, newest last.</summary>

@@ -1,0 +1,23 @@
+# Tier 18: the base grows (user, 2026-12-20): storage, long crafts, fuel and a spare set for the ship. Utility Sections 01v10 are chained onto it:
+# 253 cells and 5 connectors for 876 Girders and 2,950 plates, the most room for the metal and the mass of all Sections the Assembler makes.
+version: 1
+id: base-2
+title: "Base 2: the first big Section"
+enter: []
+stock: []
+blueprints:
+  ship:
+    modules:
+      - { item: Cutting Laser, count: 2, online: true }
+      - { item: Cast Torch, count: 2, online: true }
+      - { item: { name: Section Repair Unit (SRU), type_id: 95316 }, count: 1, online: true }
+      - { item: Structural Brace, count: 1 }
+    sections:      # "for: base" = built while docked and attached to the base's own connectors; it stays there
+      - { item: { name: Exclave Utility Section 01v10, type_id: 99408 }, count: 1, for: base, girders: 876, plates: 2950 }
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: sections, role: any, item: { name: Exclave Utility Section 01v10, type_id: 99408 }, at_least: 1 }
+keep:
+  - { check: sections, role: any, item: { name: Exclave Utility Section 01v10, type_id: 99408 }, at_least: 1 }
+  - { check: assembly, role: base }
+help: The Section needs 876 Girders, 2,950 plates and 2.6 t of any solid.

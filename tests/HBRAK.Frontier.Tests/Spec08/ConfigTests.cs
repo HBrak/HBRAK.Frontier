@@ -267,8 +267,8 @@ safety:
         var r = ConfigLoader.Load(path);
         Assert.Empty(Errors(r));
         var tiers = r.Config!.Tiers;
-        Assert.Equal(11, tiers.Count);                                  // C6: eleven tier files (tiers-cycle8.md)
-        Assert.Equal(new[] { "power-up", "get-moving", "leap", "leave-start", "ore-and-fuel", "more-room", "casting", "scout", "assembler", "base", "maintain" }, tiers.Select(t => t.Id));
+        Assert.Equal(21, tiers.Count);                                  // C6: eleven tier files (tiers-cycle8.md)
+        Assert.Equal(new[] { "power-up", "get-moving", "leap", "leave-start", "ore-and-fuel", "more-room", "casting", "scout", "assembler", "base", "ship-expansion-1", "ship-expansion-2", "ship-expansion-3", "ship-expansion-4", "ship-expansion-5", "ship-expansion-6", "ship-expansion-7", "base-2", "base-3", "relay", "maintain" }, tiers.Select(t => t.Id));
         Assert.All(tiers, t => Assert.Contains(t.Keep, k => k.Check != "stock"));
         Assert.Empty(tiers[^1].Milestone);
     }

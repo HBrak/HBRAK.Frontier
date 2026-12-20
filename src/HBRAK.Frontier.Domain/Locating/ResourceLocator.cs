@@ -122,9 +122,9 @@ public static class ResourceLocator
         var ordered = rulesMode
             ? result.OrderBy(r => r.O.Blockers.Count == 0 ? 0 : 1)
                 .ThenBy(r => r.Safe ? 0 : 1)
-                .ThenBy(r => r.HomeD ?? double.MaxValue)
+                .ThenBy(r => r.O.DistanceM ?? double.MaxValue)      // the nearest safe one wins (user, 2026-12-19)
                 .ThenBy(r => EvidenceRank(r.O.Evidence))
-                .ThenBy(r => r.O.DistanceM ?? double.MaxValue)
+                .ThenBy(r => r.HomeD ?? double.MaxValue)
                 .ThenBy(r => r.O.PlaceId, StringComparer.Ordinal)
             : result.OrderBy(r => r.O.Blockers.Count == 0 ? 0 : 1)
                 .ThenBy(r => (int)r.O.Tier)
@@ -206,6 +206,11 @@ public static class ResourceLocator
             oneWay = HopKg;
         return oneWay;
     }
+
+    /// <summary>The ores seen or mined at the places of a system that are not worked out (live 2026-12-19: the plan waited for Noble, which no place has, with Inkstone for Carbon next door).</summary>
+    public static IReadOnlySet<string> KnownOres(IEnumerable<PlaceRecord> places, int solarSystemId) =>
+        places.Where(p => p.SolarSystemId == solarSystemId && p.DepletedAt is null)
+            .SelectMany(p => p.OresSeen.Concat(p.OresMined)).Where(o => o.Value > 0).Select(o => o.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Is this rock of the ore? What the store learned (by type id) wins; otherwise the measured names.</summary>
     public static bool RockGivesOre(SeenObject o, int oreTypeId, string oreName, LocatorContext? ctx)

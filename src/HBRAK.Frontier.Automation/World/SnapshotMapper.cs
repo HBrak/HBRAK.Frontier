@@ -98,7 +98,13 @@ internal static class SnapshotMapper
             if (j.Opt(m, p, "charge") is { ValueKind: JsonValueKind.Object } c)
                 charge = new LoadedCharge(j.Int(c, p + "/charge", "type_id"), j.OptNum(c, p + "/charge", "health"));
             list.Add(new ModuleState(j.Id(m, p, "module_id"), j.Int(m, p, "type_id"), j.OptStr(m, p, "type_name"), j.OptStr(m, p, "group_name"),
-                j.Bool(m, p, "online"), j.OptBool(m, p, "active"), j.OptBool(m, p, "power_switch"), charge, j.OptStrOrNull(m, p, "offline_reason")));
+                j.Bool(m, p, "online"), j.OptBool(m, p, "active"), j.OptBool(m, p, "power_switch"), charge, j.OptStrOrNull(m, p, "offline_reason"))
+            {
+                Placement = j.Opt(m, p, "placement") is { ValueKind: JsonValueKind.Object } at
+                    ? new ModulePlacement(j.OptStrOrNull(at, p + "/placement", "facing"), (int?)j.OptNum(at, p + "/placement", "level"), j.OptNum(at, p + "/placement", "x"), j.OptNum(at, p + "/placement", "y"),
+                        j.Opt(at, p + "/placement", "section_id") is null or { ValueKind: JsonValueKind.Null } ? null : j.Id(at, p + "/placement", "section_id"))
+                    : null,
+            });
         }
         return list;
     }

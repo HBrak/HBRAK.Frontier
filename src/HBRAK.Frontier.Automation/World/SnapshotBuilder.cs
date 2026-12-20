@@ -24,6 +24,7 @@ public sealed class SnapshotBuilder : ISnapshotBuilder
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<long, (DateTimeOffset At, IReadOnlyList<Recipe> Recipes, Dictionary<int, string> Names)> _recipeCache = new();
     private (DateTimeOffset At, IReadOnlyList<SectionState> Sections, Dictionary<int, string> Names)? _sectionCache;
+    public void ForgetSections() => _sectionCache = null;
     private readonly IPlacesStore? _places;
     private readonly Func<IReadOnlyList<RememberedAssembly>>? _assets;
     private readonly SnapshotLiveFacts? _facts;

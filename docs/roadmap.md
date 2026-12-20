@@ -77,3 +77,22 @@ Visual tree editor, `mcp` transport, other systems, crude matter.
 
 Folders: 10 B `Domain/Locating` and `Automation/Flight`, 13 `Automation/Safety`, 14, 16, 18, 19 own files in `Automation/Jobs`, 15 `Automation/Orchestration`, 22 `Automation/Recovery`.
 Shared files are changed only by their owner: contracts by C1, project files by 01, `Program.cs` and wiring by 11. Tests for spec NN go in `tests/HBRAK.Frontier.Tests/SpecNN/`, written from the spec by the test writer.
+
+## After the base: "Reserve and industry" (user, 2026-12-19)
+A stage between 10 (base) and "Maintain". Order inside it:
+1. **Move goods between ship and base** (board or transfer). Everything below needs it; not built yet. Boarding asks the user.
+2. **Best mining ship of the current tier**: the fit in `docs/fits-cycle8.md` on the ship in use, and the same parts once more in the base, so that the ship can be rebuilt after a loss. When a better fit becomes possible, both follow.
+3. **Plenty of storage** at the base: more Cargo Containers, then Cargo Holds. A Cargo Hold (384 m3) needs a container that can take it, so this also frees the blocked Emergency Assembler.
+4. **Plenty of production** at the base: second Emergency Assembler, then the full Assembler; read its recipes for an engine that can jump; more Printers and Processors.
+- Everything at the base stands close together (user, 2026-12-19): every inventory and facility in reach from one spot, without flying.
+5. Later: bigger hull; another base in another system as a job of its own. The user chooses which base is home.
+- Goods move by: dock at the base, `merge_section`, `move_to_container` (base containers), `detach_section`: a part that leaves keeps its modules and their cargo. The ship cannot open the base's containers from outside (`not_a_storage`). A Cargo Container holds only 12.3 m3, a Launching Hold (printer, 64 m3, 153 t of metal) 53.4 m3.
+- Started 2026-12-19 as tier `industry`: second Emergency Assembler, because the first is blocked; then the full Assembler (256 m3, fits the hold).
+- **One growing ship (user, 2026-12-19), instead of the steps with a separate base.** In order:
+  1. The old base Section is attached for good: second Printer, second Generator, 25 m3 of storage. Its hidden place stays the home to rest at.
+  2. A second Utility Section on the R0: room for machines. The hull is at 15 of 15 exterior modules, so everything new goes inside.
+  3. The full Assembler (needs a source of Noble, Adamant or Lampblack).
+  4. Storage: one container bigger than 384 m3, or another way to get a Cargo Hold out of the Printer. Then another R0 or Utility Section as room runs out.
+  5. Only then a separate base, when all of this holds: an Anchor has been shown to hold (3.0 MW; two Generators should give about 3.7), it keeps its own power and fuel, its jobs go on while the ship is away, and the ship can do without what it leaves there. The base then does storage and big production; the ship mines and hauls.
+- Storage rules (user, 2026-12-19; `Domain/Planning/Stores.cs`): ore is refined first; the base keeps plates, parts and metal (884 plates take 1.1 m3); they come back aboard when something is built; by-products above 10 m3 Organics, 10 m3 Pyroxene, 5 m3 of others go overboard at the mining place, never near the base.
+The rest is not in `config/tiers` before step 1 works: the app would wait for things it cannot do.

@@ -37,6 +37,6 @@ internal static class PilotJson
 
     public static double Dot(Vec3 a, Vec3 b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
 
-    public static System.Text.Json.Nodes.JsonObject Target(Vec3 p, double gap) =>
-        new() { ["ball_id"] = 0, ["x"] = p.X, ["y"] = p.Y, ["z"] = p.Z, ["distance"] = gap, ["go_around"] = true };
+    public static System.Text.Json.Nodes.JsonObject Target(Vec3 p, double gap, bool goAround = true) =>
+        new() { ["ball_id"] = 0, ["x"] = p.X, ["y"] = p.Y, ["z"] = p.Z, ["distance"] = gap, ["go_around"] = goAround };
 }

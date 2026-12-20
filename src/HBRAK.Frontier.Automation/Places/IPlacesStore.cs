@@ -36,6 +36,10 @@ public interface IPlacesStore
     /// <summary>A piloted ship was seen there: not a candidate for 1 h.</summary>
     void MarkBusy(string placeId);
     bool IsBusy(string placeId, DateTimeOffset now);
+    /// <summary>The ship overheated here and found no shade: nothing within <see cref="HotSpotM"/> is a candidate for 12 h.</summary>
+    void MarkHot(int solarSystemId, Vec3 at) { }
+    bool IsHot(int solarSystemId, Vec3 at, DateTimeOffset now) => false;
+    const double HotSpotM = 5_000_000;
     /// <summary>Current ring (index into <see cref="Rings.Limits"/>) per wanted set; wantedKey = ore names sorted and joined with '|'. Default 0.</summary>
     int Ring(string wantedKey);
     void SetRing(string wantedKey, int ring);

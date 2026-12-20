@@ -37,7 +37,7 @@ public sealed partial class Orchestrator
         return (new Vec3(At(0), At(1), At(2)), Math.Max(0, cd - gap), gap);
     }
 
-    private async Task<JobReport> DockAsync(long ball, WorldSnapshot w, CommandIntent intent, CancellationToken ct)
+    private async Task<JobReport> DockAsync(long ball, WorldSnapshot w, CommandIntent intent, CancellationToken ct, Func<Task<bool>>? isRight = null, (long Section, int Connector)? port = null)
     {
         if (_pilot is null || _client is null) return JobReport.Of(JobOutcome.Refused, "no_pilot", "Flying is not available in this version.");
         if (IsTrue(await LookAsync("get_dock_status", null, ct).ConfigureAwait(false), "docked")) return JobReport.Of(JobOutcome.Done, "docked", "The ship is docked already.");
@@ -68,7 +68,8 @@ public sealed partial class Orchestrator
                 var go = await _pilot.GoAsync(at.Centre, at.Radius + DockRangeM, intent, ct).ConfigureAwait(false);
                 if (!go.Arrived) { if (Travel(go).Outcome == JobOutcome.Interrupted) return Travel(go); last = go.Message; continue; }
             }
-            var (done, why) = await TryDockAsync(ball, intent, ct).ConfigureAwait(false);
+            if (isRight is not null && !await isRight().ConfigureAwait(false)) return JobReport.Of(JobOutcome.Blocked, "not_the_base", "what stands here is not the base the app knows");
+            var (done, why) = await TryDockAsync(ball, intent, ct, port, side + 1).ConfigureAwait(false);
             if (done)
             {
                 string fuel = "";
@@ -83,9 +84,29 @@ public sealed partial class Orchestrator
         return JobReport.Of(JobOutcome.Blocked, "dock_failed", "Docking did not work from any side: " + last);
     }
 
-    private async Task<(bool Docked, string Why)> TryDockAsync(long ball, CommandIntent intent, CancellationToken ct)
+    /// <summary>One given port of the ship with the n-th ready port of the target.</summary>
+    private async Task<(JsonArray Ship, JsonArray Target)?> PairAsync(long ball, (long Section, int Connector) own, int n, CancellationToken ct)
     {
-        var reply = await _client!.ActAsync("dock", new JsonObject { ["ball_id"] = GhostJson.WriteId(ball) }, intent, ct).ConfigureAwait(false);
+        var ports = await LookAsync("list_dock_ports", new JsonObject { ["ball_id"] = GhostJson.WriteId(ball) }, ct).ConfigureAwait(false);
+        static bool Ready(JsonElement p) => JobJson.Str(p, "mark") == "ready" && JobJson.Arr(p, "port").Count == 2;
+        static JsonArray Port(JsonElement p) => new(JobJson.Arr(p, "port").Select(x => (JsonNode?)JsonNode.Parse(x.GetRawText())).ToArray());
+        var pairs = (from lane in JobJson.Arr(ports, "lanes")
+                     from s in JobJson.Arr(lane, "ship_ports").Where(Ready)
+                     where long.TryParse(JobJson.Arr(s, "port")[0].ToString(), out var id) && id == own.Section && JobJson.Arr(s, "port")[1].ToString() == own.Connector.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                     from t in JobJson.Arr(lane, "target_ports").Where(Ready)
+                     select (Port(s), Port(t))).ToList();
+        return pairs.Count > 0 ? pairs[n % pairs.Count] : null;
+    }
+
+    private async Task<(bool Docked, string Why)> TryDockAsync(long ball, CommandIntent intent, CancellationToken ct, (long Section, int Connector)? port = null, int n = 0)
+    {
+        var args = new JsonObject { ["ball_id"] = GhostJson.WriteId(ball) };
+        if (port is { } own)
+        {
+            if (await PairAsync(ball, own, n, ct).ConfigureAwait(false) is not { } pair) return (false, "no free pair of ports there");
+            args["ship_port"] = pair.Ship; args["target_port"] = pair.Target;
+        }
+        var reply = await _client!.ActAsync("dock", args, intent, ct).ConfigureAwait(false);
         if (reply.Outcome != GhostOutcome.Ok) return (false, Why(reply));
         bool docked = false;
         string why = "it took longer than two minutes";

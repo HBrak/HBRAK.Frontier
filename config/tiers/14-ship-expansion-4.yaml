@@ -1,0 +1,21 @@
+# Tier 14: six Cargo Blisters inside the empty R0 (2 cells each): +74 m3. The full hold was what held the Assembler up (2026-12-20).
+version: 1
+id: ship-expansion-4
+title: "Ship expansion 4: six Cargo Blisters"
+enter: []
+stock: []
+blueprints:
+  ship:
+    modules:
+      - { item: { name: Cargo Blister, type_id: 95315 }, count: 6, in: { name: Exclave General Section R0, type_id: 97304 } }
+      - { item: Cutting Laser, count: 2, online: true }
+      - { item: Cast Torch, count: 2, online: true }
+      - { item: { name: Section Repair Unit (SRU), type_id: 95316 }, count: 1, online: true }
+      - { item: Structural Brace, count: 1 }
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: module_fitted, item: { name: Cargo Blister, type_id: 95315 }, count: 6, role: any }
+keep:
+  - { check: module_fitted, item: { name: Cargo Blister, type_id: 95315 }, count: 6, role: any }
+  - { check: assembly, role: base }
+help: Each Cargo Blister needs 212 plates and 4,155 kg of Silica or Feldspar.

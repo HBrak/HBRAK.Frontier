@@ -197,7 +197,8 @@ public static class Startup
         var volumes = new FileVolumeBook(Path.Combine(ctx.Paths.DataDir, "volumes.json"));
         var names = new FileTypeNameBook(Path.Combine(ctx.Paths.DataDir, "type-names.json"));
         ctx.Places = new FilePlacesStore(Path.Combine(ctx.Paths.DataDir, "places.json"), env.Time, ctx.Config.Mining.Places);
-        ctx.Snapshots = new SnapshotBuilder(ctx.Client, volumes, env.Time, ctx.Log, names, ctx.Places, null, ctx.Facts);
+        ctx.Snapshots = new SnapshotBuilder(ctx.Client, volumes, env.Time, ctx.Log, names, ctx.Places,
+            () => HBRAK.Frontier.Automation.Recovery.FileAssetBook.At(Path.Combine(ctx.Paths.DataDir, "assets.json")).All, ctx.Facts);
         ctx.Scanner = new SurroundingsScanner(ctx.Client, env.Time, ctx.Log);
     }
 

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HBRAK.Frontier.Automation.Flight;
 using HBRAK.Frontier.Ghost;
 using HBRAK.Frontier.Ghost.Transport;
 
@@ -81,9 +82,11 @@ public sealed partial class MiningJob
                 continue;
             }
             var t = await _client.ReadAsync("get_temperature", null, ct).ConfigureAwait(false);
-            var shade = t.Outcome == GhostOutcome.Ok && JobJson.Num(t.Result, "external") is { } e && e < ShadeBelowK;
+            var shade = t.Outcome == GhostOutcome.Ok && JobJson.Num(t.Result, "external") is { } e && e < ShadeBelowK
+                && (e < Pilot.HotOutsideK || JobJson.Num(t.Result, "internal") is { } hull && hull < Pilot.SunWorkHullK);
+            r.HotOutside = t.Outcome == GhostOutcome.Ok && JobJson.Num(t.Result, "external") is >= Pilot.HotOutsideK;
             if (shade && obj.Distance <= MaxSurfaceGapM) return true;
-            if (round == 1) return Fail(r, JobOutcome.Blocked, shade ? "out_of_range" : "no_shade", shade ? $"the rock is {obj.Distance:0} m away" : "the ship stands in the light");
+            if (round == 1) return Fail(r, JobOutcome.Blocked, shade ? "out_of_range" : "no_shade", shade ? $"the rock is {obj.Distance:0} m away" : "the ship stands in the light and the hull is too hot to fire");
             if (!await EnsureShadeAsync(r, ct).ConfigureAwait(false)) return false;
         }
         return true;
@@ -150,7 +153,7 @@ public sealed partial class MiningJob
                     if (!await LookAsync(r, "during the beam", ct, record: true).ConfigureAwait(false)) { stop = "unsafe"; break; }     // 23 B4: beam off, leave the chunks
                 }
                 if (r.BeamChunks.Count >= wanted) { stop = "enough"; break; }
-                if ((now - begin).TotalSeconds >= BeamSecondsMax) { stop = "time"; break; }
+                if ((now - begin).TotalSeconds >= (r.HotOutside ? HotBeamSecondsMax : BeamSecondsMax)) { stop = "time"; break; }
                 if (notFiring >= 3) { stop = "not_firing"; break; }
             }
         }

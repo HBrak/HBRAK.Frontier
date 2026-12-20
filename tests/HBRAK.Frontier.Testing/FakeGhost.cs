@@ -699,7 +699,7 @@ public sealed partial class FakeGhost : IGhostTransport
                 back.Add((job.Drawn[i].TypeId, World.NameOf(job.Drawn[i].TypeId), job.Drawn[i].PerRun * unused, input.Unit));
             }
         var need = outs.Concat(back).Sum(x => x.Qty * World.VolumeOf(x.Type, x.Unit));
-        if (need > World.TotalFree() + 1e-9) return Refuse("refused", "DestinationFull");
+        if (need > World.TotalFree() + 1e-9) return Refuse("refused", FormattableString.Invariant($"The game refused it (DigitalChemistryJobError_DestinationFull: free {World.TotalFree()}, required {need}); the outputs do not fit there"));
 
         var items = new JsonArray();
         var returned = new JsonArray();

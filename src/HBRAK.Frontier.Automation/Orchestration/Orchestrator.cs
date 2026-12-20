@@ -62,6 +62,7 @@ public sealed partial class Orchestrator
     private CancellationTokenSource _jobsCts = new();
     private TaskCompletionSource _signal = NewSignal();
     private string? _tierId;
+    private bool _startPowerTried;
     private string? _returnTo;
     private long? _shipId;
     private IReadOnlyDictionary<string, DateTimeOffset> _loss = new Dictionary<string, DateTimeOffset>();
@@ -82,7 +83,7 @@ public sealed partial class Orchestrator
         IReadOnlyList<INeedHandler> needHandlers, ISurroundingsScanner scanner, IPlacesStore places, IAssetBook assets, ISessionState state, AutomationConfig config, IUserFeed feed,
         TimeProvider time, IRunLog log,
         IGhostClient? client = null, IApprovalBroker? approvals = null, SessionApprovals? sessionApproved = null, ApprovedIdSet? approvedIds = null, bool dryRun = false,
-        ITribeRoster? tribe = null, INpcTypes? npcTypes = null)
+        ITribeRoster? tribe = null, INpcTypes? npcTypes = null, SnapshotLiveFacts? liveFacts = null)
     {
         _snapshots = snapshots;
         _production = production;
@@ -107,7 +108,11 @@ public sealed partial class Orchestrator
         _tribe = tribe;
         _npcTypes = npcTypes;
         _handlers.Add(ship);
-        if (client is not null) { _handlers.Add(new FittingJob(client, time)); _handlers.Add(new SectionJob(client, time, feed.Info)); }
+        if (client is not null && pilot is not null) _tidy = new TidyJob(client, new HomeSpot(client, pilot, snapshots, assets).ReachAsync, Path.Combine("data", "stacks-left.txt"), time);
+        if (client is not null && liveFacts is not null) _room = new MakeRoomJob(client, production, snapshots, new WasteDump(client, liveFacts, assets, feed.Info), liveFacts,
+            new HomeSpot(client, pilot, snapshots, assets).ReachAsync, feed.Info, time) { ExtraFile = Path.Combine("data", "room-extra.txt") };
+        if (client is not null) { _handlers.Add(new FittingJob(client, time)); _handlers.Add(new SectionJob(client, time, new HomeSpot(client, pilot, snapshots, assets).ReachAsync, feed.Info) { BadPortsFile = Path.Combine("data", "bad-cast-ports.txt") });
+            if (pilot is not null && liveFacts is not null) _handlers.Add(new VisitBaseJob(client, pilot, snapshots, assets, time, liveFacts, new FittingJob(client, time), (ball, w, intent, right, port, ct) => DockAsync(ball, w, intent, ct, right, port)) { BadPortsFile = Path.Combine("data", "bad-cast-ports.txt") }); }
         if (pilot is not null && client is not null)
         {
             _search = new SourceSearch(pilot, client, snapshots, scanner, places, assets, mining, config, time, feed, log, tribe, npcTypes) { Approve = id => _approvedIds?.Add([id]), Yield = () => _fittingWaits };
@@ -337,7 +342,17 @@ public sealed partial class Orchestrator
             _feed.Info("Refuel: " + rep.Message);
         }
 
+        // a finished ship that was switched off to rest is not a starter ship: power first, then choose the tier (live 2026-12-19: tier 1 to 5 were walked through again)
+        if (_tierId is null && !_startPowerTried && !_dryRun && !w.ShipPowered && status.Level == SafetyLevel.Clear && !status.Cooling && w.Modules.Any(m => m.Name == "Leap"))
+        {
+            _startPowerTried = true;
+            var rep = await _ship.EnsurePowerAsync(w.Facilities.Select(f => f.ModuleId).ToList(), ct).ConfigureAwait(false);
+            _feed.Info("The ship was switched off; power first: " + rep.Message);
+            return null;
+        }
+
         // 5. tier and plan
+        if (_assets.All is { Count: > 0 } own) w = w with { OtherAssemblies = own };
         await RefreshObjectivesAsync(ct).ConfigureAwait(false);
         await HealAsync(w, ct).ConfigureAwait(false);
         await RepairAsync(w, status, ct).ConfigureAwait(false);
@@ -357,9 +372,23 @@ public sealed partial class Orchestrator
         tier = ApplyManual(tier, w);   // spec 25: a get job plans its own goal alone
         _approvedIds?.Add(tier.Goals.Select(g => g.Id).Concat(tier.Needs.Select(n => n.Id)).Concat(_config.Upkeep.Select(u => u.Goal.Id)));
 
-        var planned = Planner.Build(new PlannerInput(w, _config, tier.Goals, tier.Limits, _state.ActiveGoals, _state.YieldFactors));
+        var planned = Planner.Build(new PlannerInput(w, _config, tier.Goals, tier.Limits, _state.ActiveGoals, _state.YieldFactors) { KnownOres = ResourceLocator.KnownOres(_places.All, w.Ship.SolarSystemId) });
         if (_manualGet is null) { _state.ActiveGoals = planned.ActiveGoals; _state.Save(); }
         var plan = planned.Plan;
+        // which stacks are good enough is read per recipe, and only for the recipes of a plan. A recipe that is new in the plan: read first, then plan again
+        // (live 2026-12-19: Chromite-spinel was chosen again and again, too poor for the container, with 80 t of good Olivine aboard)
+        var fresh = plan.Steps.Select(s => s.RecipeId).Where(id => !_qualityRead.Contains(id)).ToList();
+        if (fresh.Count > 0)
+        {
+            if (_qualityRead.Count > 25) _qualityRead.Clear();
+            _qualityRead.UnionWith(plan.Steps.Select(s => s.RecipeId));
+            _snapshots.SetPlanRecipes(_qualityRead);
+            if (await _snapshots.BuildAsync(ct).ConfigureAwait(false) is { Snapshot: { } better })
+            {
+                w = _assets.All is { Count: > 0 } mine ? better with { OtherAssemblies = mine } : better;
+                plan = Planner.Build(new PlannerInput(w, _config, tier.Goals, tier.Limits, _state.ActiveGoals, _state.YieldFactors) { KnownOres = ResourceLocator.KnownOres(_places.All, w.Ship.SolarSystemId) }).Plan;
+            }
+        }
         if (ManualPlanSeen(w, plan)) return null;
 
         bool busy = false;
@@ -370,6 +399,16 @@ public sealed partial class Orchestrator
         // a module in the cargo is fitted before the next flight starts (live 2026-12-19: a long search kept a printed Cast Torch waiting)
         _fittingWaits = !_dryRun && _manualGet is null && tier.Needs.Any(n => n.Kind is NeedKind.InstallModule or NeedKind.AddSection && n.Blocker is null && !InBackoff(n.Id) && _handlers.Any(h => h.CanHandle(n)));
 
+        // docked with the base: make and fit here what can be, and let go when the ship has to fly or nothing is left. A job in the base's own machines runs on without the ship (live 2026-12-20)
+        bool atWork = false;
+        if (!_dryRun && _manualGet is null && _assets.Base(w.Ship.SolarSystemId) is { Aboard: false, Join: false } home && home.Sections.Select(s => s.SectionId).ToHashSet() is { Count: > 0 } part && w.Sections.Any(s => part.Contains(s.SectionId)))
+        {
+            var there = w.Modules.Where(m => m.Placement?.SectionId is { } s && part.Contains(s)).Select(m => m.ModuleId).ToHashSet();
+            // jobs run on while the ship flies, aboard and at the base (user, 2026-12-20): start what can be started, then go out for more
+            bool baseBusy = w.Facilities.Any(f => there.Contains(f.ModuleId) && f.Job is { State: FacilityJobState.Running or FacilityJobState.Ready });
+            atWork = _fittingWaits || plan.Steps.Any(s => s.State == StepState.Ready && s.FacilityId is not null && !InBackoff(StepKey(s))) || baseBusy && plan.Acquisitions.Count == 0;
+        }
+
         // needs: one at a time, flying ones count as the flying job
         foreach (var need in tier.Needs)
         {
@@ -378,8 +417,9 @@ public sealed partial class Orchestrator
             var handler = _handlers.FirstOrDefault(h => h.CanHandle(need));
             if (handler is null) { if (need.Kind != NeedKind.ObtainItem) unhandled.Add(need); continue; }
             if (IsRunningKey(need.Id)) { busy = true; continue; }
+            if (atWork && need.Id == TierEngine.VisitBaseId && need.BuildSection is null) { busy = true; continue; }
             bool fly = handler.IsFlyingJob(need);
-            if (fly && (flying || _fittingWaits)) { busy = true; continue; }
+            if (fly && (flying || _fittingWaits && need.Kind != NeedKind.AddSection)) { busy = true; continue; }
             if (!fly && need.Kind is NeedKind.InstallModule or NeedKind.LinkModule or NeedKind.AddSection && flying) { busy = true; continue; }
             if (InBackoff(need.Id)) { if (_backoff[need.Id].Long) failedNeeds.Add(need); else busy = true; continue; }
             StartNeed(handler, need, fly);
@@ -387,6 +427,22 @@ public sealed partial class Orchestrator
             flying |= fly;
             if (fly) break;
         }
+
+        // a finished product that does not fit: room first, nothing else is started that would fill the hold again
+        if (!_dryRun && !flying && _room is { } makeRoom && status.Level == SafetyLevel.Clear && !status.Cooling && !InBackoff("make-room") && !AnyRunning()
+            && w.Facilities.Select(f => (f.ModuleId, Needs: f.Job is { State: FacilityJobState.Ready } j ? _production.NeedsRoom(j.JobId) : null)).FirstOrDefault(x => x.Needs > 0) is { Needs: { } needM3 } waiting)
+        {
+            _feed.Info($"A finished product needs {needM3:0} m3 in the hold: making room.");
+            Emit(new Activity("Making room in the hold for a finished product."));
+            var goal = tier.Goals.Select(g => g.Id).FirstOrDefault() ?? "";
+            Launch("make-room", true, null, async token =>
+            {
+                var rep = await makeRoom.RunAsync(waiting.ModuleId, needM3, goal, token).ConfigureAwait(false);
+                _feed.Info($"Making room: {rep.Outcome} - {rep.Message}");
+                NoteResult("make-room", rep.Outcome, "making room in the hold");
+            });
+        }
+        if (IsRunningKey("make-room")) return null;
 
         // production: every Ready step in a free facility, before any flying job
         var offline = plan.Steps.Where(s => s.State == StepState.FacilityOffline).ToList();
@@ -409,11 +465,25 @@ public sealed partial class Orchestrator
 
         // 6. one flying job
         string? miningRequest = null;
-        if (!flying && !_fittingWaits && status.Level == SafetyLevel.Clear && !status.Cooling && plan.Acquisitions.Count > 0)
+        if (!flying && !_fittingWaits && !_dryRun && _tidy is { } tidy && status.Level == SafetyLevel.Clear && !status.Cooling && !InBackoff("tidy") && _manualGet is null && tidy.Due(w))
+        {
+            flying = true;
+            _feed.Info($"The hold has {w.Cargo.Count} stacks, which makes the game stand still: tidying it at the base place.");
+            var seen = w;
+            Launch("tidy", true, null, async token =>
+            {
+                var rep = await tidy.RunAsync(seen, token).ConfigureAwait(false);
+                _feed.Info($"Tidy: {rep.Outcome} - {rep.Message}");
+                NoteResult("tidy", rep.Outcome, "merging the stacks");
+            });
+        }
+        busy |= flying;      // on its way or mining: nothing to ask (live 2026-12-19: "needs you" for the whole trip)
+        if (!flying && !atWork && !_fittingWaits && status.Level == SafetyLevel.Clear && !status.Cooling && plan.Acquisitions.Count > 0)
         {
             var (started, request) = await TryMiningAsync(w, tier, plan, ct).ConfigureAwait(false);
             busy |= started;
             miningRequest = request;
+
         }
 
         // 7. requests
@@ -426,6 +496,7 @@ public sealed partial class Orchestrator
                 requestText ??= "This failed repeatedly and is paused for 10 minutes; please fix it by hand if you can: " + string.Join("; ", failedNeeds.Take(3).Select(n => n.Explanation.TrimEnd('.')));
             else if (unhandled.Count > 0)
                 requestText ??= "This version cannot do the following by itself; please do it by hand and the app goes on: " + string.Join("; ", unhandled.Take(3).Select(n => n.Explanation.TrimEnd('.')));
+            else if (miningRequest is null && plan.Acquisitions.Count > 0 && tier.Requests.Count == 0 && (_config.Mining.Mode == PlaceMode.Rules || plan.Acquisitions.All(a => !a.SourceKnown))) { }      // the search for ore pauses between two tries, or the ship cools down first: its own work, nothing for the user
             else if (next.Kind == NextStepKind.AskUser) requestText ??= next.Text;
             else if (next.Kind == NextStepKind.Done) { if (!_doneTold) { _doneTold = true; _feed.Info(next.Text); } }
             else if (plan.Goals.All(g => g.State == GoalState.Idle) && tier.Milestone.Count == 0) { }          // last tier, all goals idle: keep watching
@@ -486,6 +557,9 @@ public sealed partial class Orchestrator
         else _backoff[key] = new Backoff(n, DateTimeOffset.MinValue);
     }
 
+    private readonly TidyJob? _tidy;
+    private readonly MakeRoomJob? _room;
+
     private void Launch(string key, bool flying, long? facility, Func<CancellationToken, Task> work)
     {
         var cts = CancellationTokenSource.CreateLinkedTokenSource(_jobsCts.Token);
@@ -527,7 +601,16 @@ public sealed partial class Orchestrator
         ReportStepStart(key, $"Refining {step.RecipeName}");
         Launch(key, false, facility, async ct =>
         {
-            var rep = await _production.RunAsync(step, ct).ConfigureAwait(false);
+            var work = _production.RunAsync(step, ct);
+            // told only when it really runs: a refused start ends within seconds
+            if (await Task.WhenAny(work, Task.Delay(TimeSpan.FromSeconds(10), _time, ct)).ConfigureAwait(false) != work && !ct.IsCancellationRequested)
+            {
+                var job = _client is null ? null : (await JobReads.JobAsync(_client, facility, ct).ConfigureAwait(false)).Job;
+                DateTimeOffset? ends = job is { SecondsLeft: > 0 } && job.RecipeId == step.RecipeId && !string.Equals(job.State, "paused", StringComparison.OrdinalIgnoreCase) ? _time.GetUtcNow().AddSeconds(job.SecondsLeft) : null;
+                double runs = ends is not null && job!.Runs > 0 ? job.Runs : step.Runs;      // the time belongs to the runs of this job
+                Emit(new Activity($"Crafting {step.RecipeName}" + (runs > 1 ? $" ({runs.ToString("0", CultureInfo.InvariantCulture)} runs)." : ".")) { EndsAt = ends });
+            }
+            var rep = await work.ConfigureAwait(false);
             ReportStepEnd(key, rep.Outcome, rep.Message);
             _feed.Info($"{step.RecipeName}: {rep.Outcome} - {rep.Message}");
             NoteResult(key, rep.Outcome, step.RecipeName);
@@ -544,6 +627,8 @@ public sealed partial class Orchestrator
     private void StartNeed(INeedHandler handler, BuildNeed need, bool flying)
     {
         _feed.Info(need.Explanation);
+        if (need.Id == TierEngine.VisitBaseId) Emit(new Activity("Going to the base: " + need.Explanation));
+        else if (need.Kind == NeedKind.FoundAssembly) Emit(new Activity("Taking the base section to its hidden place."));      // never where
         Board?.Start("need", need.Explanation.Length > 90 ? need.Explanation[..90] : need.Explanation);
         Launch(need.Id, flying, null, async ct =>
         {
@@ -558,6 +643,7 @@ public sealed partial class Orchestrator
                     else if (rep.Outcome is not JobOutcome.Interrupted) _errandFails[need.Id] = _errandFails.GetValueOrDefault(need.Id) + 1;
                 }
             }
+            if (rep.Outcome == JobOutcome.Done && need.Kind is (NeedKind.InstallModule or NeedKind.AddSection)) Emit(new Activity($"Fitted: {need.ItemName}."));
             NoteResult(need.Id, rep.Outcome, need.ItemName, space: true);
         });
     }
@@ -577,10 +663,7 @@ public sealed partial class Orchestrator
 
         var surr = await _scanner.ScanAsync(w, ct).ConfigureAwait(false);
         _places.RecordScan(surr);
-        var nowUtc = _time.GetUtcNow();
-        var busy = _places.All.Where(p => _places.IsBusy(p.Id, nowUtc)).Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
-        var safe = _places.Visits.Where(v => v.Safe && !v.Attacked && nowUtc - v.At <= TimeSpan.FromHours(1)).Select(v => v.LeadId).ToHashSet(StringComparer.Ordinal);
-        var locCtx = new LocatorContext(_places.RockOres, _sessionApproved.Snapshot(), _search?.Home(w), busy, safe);
+        var locCtx = MiningContext(w);
         string? firstProblem = null;
         bool rulesMode = _config.Mining.Mode == PlaceMode.Rules;   // spec 23: no approval per rock
         var lacking = new List<Acquisition>();
@@ -616,24 +699,38 @@ public sealed partial class Orchestrator
             _feed.Info($"Mining {units.ToString("0.##", CultureInfo.InvariantCulture)} {ore} at {open.PlaceId}.");
             AutoBegin("Mining " + ore, new ActivityStep("fly", "fly", "Fly to the " + ore + " rock", StepStatus.Next), new ActivityStep("mine", "mine", $"Mine until {units.ToString("0.##", CultureInfo.InvariantCulture)} {ore}", StepStatus.Next, null, units, "units"),
                 new ActivityStep("pick", "pick", "Pick up the chunks", StepStatus.Next));
+            Emit(new Activity($"Mining {units.ToString("0.##", CultureInfo.InvariantCulture)} {ore}, {Dist(open.DistanceM)} away."));
             Launch(key, true, null, async token =>
             {
                 var rep = await _mining.RunAsync(order, token).ConfigureAwait(false);
                 _feed.Info($"Mining {ore}: {rep.Outcome} - {rep.Message}");
                 NoteResult(key, rep.Outcome, "mining " + ore);
+                if (rep.Mined > 0) Emit(new Activity($"Mined {rep.Mined.ToString("0.##", CultureInfo.InvariantCulture)} {ore}."));
                 if (rep.Mined > 0 && rep.BeamSeconds > 0) _places.RecordMined(open.PlaceId, ore, rep.Mined, rep.BeamSeconds);
             });
             return (true, null);
         }
         if (rulesMode && lacking.Count > 0 && _search is not null)
         {
-            var started = StartSearch(w, lacking);
+            var started = StartSearch(w, lacking, surr, tier.Limits);
             if (started.Started || started.Request is not null) return started;
         }
         return (false, firstProblem);
     }
 
-    private (bool Started, string? Request) StartSearch(WorldSnapshot w, List<Acquisition> lacking)
+    private LocatorContext MiningContext(WorldSnapshot w)
+    {
+        var nowUtc = _time.GetUtcNow();
+        var busy = _places.All.Where(p => _places.IsBusy(p.Id, nowUtc) || p.Position is { } at && _places.IsHot(p.SolarSystemId, at, nowUtc)).Select(p => p.Id).ToHashSet(StringComparer.Ordinal);
+        var safe = _places.Visits.Where(v => v.Safe && !v.Attacked && nowUtc - v.At <= TimeSpan.FromHours(1)).Select(v => v.LeadId).ToHashSet(StringComparer.Ordinal);
+        return new LocatorContext(_places.RockOres, _sessionApproved.Snapshot(), _search?.Home(w), busy, safe);
+    }
+
+    private string? _searchFor;
+    private DateTimeOffset _searchSince;
+    private int _searchLooked;
+
+    private (bool Started, string? Request) StartSearch(WorldSnapshot w, List<Acquisition> lacking, Surroundings surr, TierLimits limits)
     {
         var ores = lacking.Select(a => Name(w, a.TypeId)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         string wanted = SourceSearch.WantedKeyOf(ores);
@@ -642,20 +739,23 @@ public sealed partial class Orchestrator
         if (InBackoff(key)) return (false, null);
         if (w.CanLeap != true && !(w.CanCast == true && _config.Travel.AllowHop))
             return (false, $"No known source of {string.Join(", ", ores)} and the ship cannot search yet: it needs the Leap or casting.");
-        var cond = new TierCondition("source_known", new Dictionary<string, string> { ["any_of"] = string.Join('|', ores) });
+        // found = a place the mining job would really go to. A place that is known but empty, busy or too hot ended the search before it began (live 2026-12-19)
         var goal = new SearchGoal(string.Join(", ", ores), wanted, snap =>
         {
-            var ctx = new ConditionContext(_places.All, [], _config.Safety.ThreatClearanceM);
-            return ConditionEvaluator.Evaluate(cond, snap, ctx).Truth == Truth.True;
+            var ctx = MiningContext(snap);
+            var here = surr with { ShipPosition = snap.Ship.Position };
+            return lacking.Any(a => ResourceLocator.Find(a.TypeId, snap, here, _places.All, _config, limits, ctx).Any(o => o.Approved && o.Blockers.Count == 0));
         }, false);
         AutoBegin("Searching for " + string.Join(", ", ores), new ActivityStep("search", "search", "Search for " + string.Join(", ", ores), StepStatus.Next));
+        // one search goes on over breaks (heat, fitting): told once, and the time counts from its first start
+        if (_searchFor != wanted) { _searchFor = wanted; _searchSince = _time.GetUtcNow(); _searchLooked = _search.Looked; Emit(new Activity($"Searching for {goal.Description}.")); }
         Launch(key, true, null, async token =>
         {
             Board?.Start("search", "Search for " + string.Join(", ", ores));
             var rep = await _search.RunAsync(goal, token).ConfigureAwait(false);
             Board?.End("search", rep.Code == "found" ? StepStatus.Done : rep.Outcome == JobOutcome.Interrupted ? StepStatus.Next : StepStatus.Failed, rep.Message);
             _feed.Info($"Search: {rep.Outcome} - {rep.Message}");
-            if (rep.Code == "found") Emit(new SearchFinished(true, goal.Description, null));
+            if (rep.Code == "found") { Emit(new SearchFinished(true, goal.Description, $"after {Math.Max(1, (_time.GetUtcNow() - _searchSince).TotalMinutes).ToString("0", CultureInfo.InvariantCulture)} min, {_search.Looked - _searchLooked} places looked at")); _searchFor = null; }
             else if (rep.Code == "leads_used") Emit(new SearchFinished(false, goal.Description, "all leads are used; the search starts again after 24 hours"));
             var now = _time.GetUtcNow();
             if (rep.Code is "leads_used" or "search_paused") _backoff[key] = new Backoff(0, now + SkipFailed, true);
@@ -682,6 +782,8 @@ public sealed partial class Orchestrator
     private static string Dist(double? m) => m is null ? "distance unknown" : m < 10_000 ? $"{m.Value.ToString("0", CultureInfo.InvariantCulture)} m" : $"{(m.Value / 1000).ToString("0", CultureInfo.InvariantCulture)} km";
 
     // ------------------------------------------------------------------ requests
+
+    private readonly HashSet<int> _qualityRead = [];
 
     private void OpenRequest(string key, string text)
     {

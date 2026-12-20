@@ -1,0 +1,32 @@
+# Tier 20: a Network Relay in the base (user, 2026-12-20: "storage then relay"). It buys Feral Data and sells the C-Lens that crude matter needs.
+# The app builds it and reads its prices. Selling, swapping and buying touch the wallet: only the user does that.
+version: 1
+id: relay
+title: "Base 4: the Network Relay"
+enter: []
+stock: []
+blueprints:
+  ship:
+    modules:
+      - { item: { name: Transmitter, type_id: 98849 }, count: 1, in: { name: Exclave Utility Section 01v10, type_id: 99408 } }
+      - item: { name: Network Relay, type_id: 98848 }      # only the base's Assembler makes it (recipe 348): the ship brings the parts
+        count: 1
+        in: { name: Exclave Utility Section 01v10, type_id: 99408 }
+        parts:
+          - { item: { name: Structural Plate, type_id: 98214 }, count: 893 }
+          - { item: { name: Nickel-iron, type_id: 96710 }, count: 4663 }
+          - { item: { name: Signal Wiring, type_id: 98210 }, count: 30 }
+          - { item: { name: Control Frame, type_id: 98376 }, count: 40 }
+          - { item: { name: C-Salt, type_id: 83839 }, count: 20 }
+          - { item: { name: Brine, type_id: 99483 }, count: 5 }
+      - { item: Cutting Laser, count: 2, online: true }
+      - { item: Cast Torch, count: 2, online: true }
+      - { item: { name: Section Repair Unit (SRU), type_id: 95316 }, count: 1, online: true }
+      - { item: Structural Brace, count: 1 }
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: module_fitted, item: { name: Network Relay, type_id: 98848 }, count: 1, role: any }
+  - { check: module_fitted, item: { name: Transmitter, type_id: 98849 }, count: 1, role: any }
+keep:
+  - { check: assembly, role: base }
+help: The Relay needs 893 plates, 30 Signal Wiring, 40 Control Frames, 20 C-Salt, 5 Brine and 4.7 t of Nickel-iron.

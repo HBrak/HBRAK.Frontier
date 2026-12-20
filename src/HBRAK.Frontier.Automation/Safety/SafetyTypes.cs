@@ -16,6 +16,8 @@ public interface ISafetySupervisor : ISafetyGate
     Task StopByUserAsync();
     /// <summary>Key T: the user flies; no flight command from here until <see cref="Resume"/>.</summary>
     void TakeOver();
+    /// <summary>The panic button: leap away at once, whoever is near, then cast to another place. False = it could not start.</summary>
+    bool Flee() => false;
     /// <summary>Key R: clears every reason that needs a restart.</summary>
     void Resume();
     /// <summary>Completes when no safety flight (escape, cool-down, park) is running. Every end of a run except the user's own Stop waits for it before the pilot is interrupted or the lease is released.</summary>

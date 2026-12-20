@@ -2,7 +2,7 @@
 # Fit "miner": two Cutting Lasers (13 m3 a cycle each; no better ore laser exists), a Structural Brace (+375 hull), the repair unit.
 version: 1
 id: assembler
-title: The Assembler
+title: The Emergency Assembler
 enter: []
 stock: []
 blueprints:

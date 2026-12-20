@@ -265,6 +265,7 @@ internal sealed class DemoSession : ISession
         return Task.FromResult(ApiResult.Ok());
     }
 
+    public Task<ApiResult> FleeAsync() { _log.Add("warn", "Flee: leaping away."); return Task.FromResult(ApiResult.Ok()); }
     public Task<ApiResult> ParkAsync() { _log.Add("info", "Parked in the shade and switched off."); return StopAsync(); }
     public Task<ApiResult> TakeOverAsync() { _m.TakeOver = true; _log.Add("info", "You are flying."); return Task.FromResult(ApiResult.Ok()); }
     public Task<ApiResult> ResumeAsync() { _m.TakeOver = false; _log.Add("info", "The app flies again."); return Task.FromResult(ApiResult.Ok()); }

@@ -76,7 +76,7 @@ internal static class RunCommand
         Task ctrlStop = Task.CompletedTask;
         using var reg = ct.Register(() => ctrlStop = StopAsync());
 
-        await using var discord = Discord.DiscordHost.Start(env, ctx, dry, new Discord.DiscordCommands(supervisor.TakeOver, StopAsync, orchestrator.ParkAndStop, () => { supervisor.Resume(); orchestrator.NotifyUserAnswer(); }), ctx.Events, ctx.Choices);
+        await using var discord = Discord.DiscordHost.Start(env, ctx, dry, new Discord.DiscordCommands(supervisor.TakeOver, StopAsync, orchestrator.ParkAndStop, () => { supervisor.Resume(); orchestrator.NotifyUserAnswer(); }) { Flee = () => supervisor.Flee() }, ctx.Events, ctx.Choices);
         var supTask = supervisor.RunAsync(runCts.Token);
         if (dry)
         {

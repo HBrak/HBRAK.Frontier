@@ -1,0 +1,25 @@
+# Tier 12: a second Utility Section, for room inside the ship (user, 2026-12-19: one growing ship until a base can be anchored for certain).
+# The Emergency Printer makes it (recipe 332: 1,041 Girders, 2,886 plates, about 100 Bloom); it goes on a free connector of the R0.
+version: 1
+id: ship-expansion-2
+title: "Ship expansion 2: a second Utility Section"
+enter: []
+stock: []
+blueprints:
+  ship:
+    modules:
+      - { item: Cutting Laser, count: 2, online: true }
+      - { item: Cast Torch, count: 2, online: true }
+      - { item: { name: Section Repair Unit (SRU), type_id: 95316 }, count: 1, online: true }
+      - { item: Structural Brace, count: 1 }
+      # inside, 2 cells each, +12.3 m3: the R0 (15 cells) becomes storage. The outside is full (15 of 15)
+      - { item: Cargo Blister, count: 6, in: { name: Exclave General Section R0, type_id: 97304 } }
+    sections:
+      - { item: { name: Exclave Utility Section 01v11, type_id: 99409 }, count: 2 }
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: sections, role: any, item: { name: Exclave Utility Section 01v11, type_id: 99409 }, at_least: 2 }
+keep:
+  - { check: sections, role: any, item: { name: Exclave Utility Section 01v11, type_id: 99409 }, at_least: 2 }
+  - { check: assembly, role: base }
+help: The Utility Section needs 1,041 Girders and 2,886 plates, and a free connector on the ship.

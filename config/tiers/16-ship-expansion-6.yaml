@@ -1,0 +1,21 @@
+# Tier 16: 18 MW on D-Fuel (recipe 333 "Field Generator", made in the Assembler). The Anchor needs 6.0 MW with the ship of 2026-12-20, two Emergency Generators give 3.8.
+version: 1
+id: ship-expansion-6
+title: "Ship expansion 6: the D-Reactor"
+enter: []
+stock: []
+blueprints:
+  ship:
+    modules:
+      - { item: { name: D-Reactor, type_id: 98996 }, count: 1, online: true }
+      - { item: Cutting Laser, count: 2, online: true }
+      - { item: Cast Torch, count: 2, online: true }
+      - { item: { name: Section Repair Unit (SRU), type_id: 95316 }, count: 1, online: true }
+      - { item: Structural Brace, count: 1 }
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: module_fitted, item: { name: D-Reactor, type_id: 98996 }, count: 1, role: any }
+keep:
+  - { check: module_fitted, item: { name: D-Reactor, type_id: 98996 }, count: 1, role: any }
+  - { check: assembly, role: base }
+help: The D-Reactor needs 924 Conductor Winding, 462 Magnets and 8,462 plates.

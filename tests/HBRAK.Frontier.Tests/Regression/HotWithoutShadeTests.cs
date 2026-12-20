@@ -31,6 +31,7 @@ public class HotWithoutShadeTests
         return r;
     }
 
+    private static int SystemOf(SafetyRig r) => JsonNode.Parse(global::HBRAK.Frontier.Testing.Samples.Load("get_ship_state").GetRawText())!["solar_system_id"]!.GetValue<int>();
     private static int Count(SafetyRig r, string command) => r.Ghost.Calls.Count(c => c.Command == command);
 
     private static async Task Heat(SafetyRig r, bool power)
@@ -47,12 +48,35 @@ public class HotWithoutShadeTests
     public async Task Hot_without_shade_casts_to_the_cool_site()
     {
         using var r = Rig(coolSite: true);
+        var start = r.Ghost.World.ShipPosition;
         await Heat(r, power: true);
         await r.AdvanceUntil(() => r.Ghost.World.CastsCommitted > 0, 90, 0.25);
         Assert.True(r.Ghost.World.CastsCommitted > 0, string.Join(",", r.Ghost.Calls.TakeLast(30).Select(c => c.Command)));
         var plot = r.Ghost.Calls.Last(c => c.Command == "cast_plot");
         Assert.Contains(Cool.ToString(), plot.Arguments!.ToJsonString());
         Assert.True(r.Ghost.World.Power);
+        // the hot spot is remembered, also after a restart, and forgotten after 12 hours
+        var again = new HBRAK.Frontier.Automation.Places.FilePlacesStore(r.Rig.Dir.File("places.json"), r.Rig.Time, new List<MiningPlace>());
+        var now = r.Rig.Time.GetUtcNow();
+        Assert.True(again.IsHot(SystemOf(r), new Vec3(start.X + 600_000, start.Y, start.Z), now));
+        Assert.False(again.IsHot(SystemOf(r), new Vec3(start.X + 10e9, start.Y, start.Z), now));
+        Assert.False(again.IsHot(SystemOf(r), start, now.AddHours(13)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]      // never lead a pilot to the base
+    public async Task Hot_without_shade_goes_to_the_own_base_first_but_not_while_a_pilot_is_in_sight(bool pilot)
+    {
+        using var r = Rig(coolSite: true);
+        var at = new Vec3(0, 900e9, 0);
+        r.Sup.CoolPlace = _ => at;
+        if (pilot) r.Ghost.World.AddShip(new Vec3(r.Ghost.World.ShipPosition.X + 60_000, r.Ghost.World.ShipPosition.Y, r.Ghost.World.ShipPosition.Z), npc: false, pilot: 777, type: "Assembly");
+        await Heat(r, power: true);
+        await r.AdvanceUntil(() => r.Ghost.World.CastsCommitted > 0, 90, 0.25);
+        Assert.True(r.Ghost.World.CastsCommitted > 0);
+        var plot = r.Ghost.Calls.Last(c => c.Command == "cast_plot").Arguments!.ToJsonString();
+        Assert.Equal(pilot, plot.Contains(Cool.ToString()));
     }
 
     [Fact]

@@ -26,7 +26,8 @@ public sealed class StubLease : IControlLease
     public bool IsHeld { get; set; } = true;
     public event Action<string>? Lost;
     public int Claims, Releases;
-    public Task<bool> ClaimAsync(CancellationToken ct) { Claims++; IsHeld = true; return Task.FromResult(true); }
+    public bool OtherHolds { get; set; }          // another program holds control: the game refuses the claim
+    public Task<bool> ClaimAsync(CancellationToken ct) { Claims++; if (OtherHolds) return Task.FromResult(false); IsHeld = true; return Task.FromResult(true); }
     public Task ReleaseAsync(CancellationToken ct) { Releases++; IsHeld = false; return Task.CompletedTask; }
     public void Lose() { IsHeld = false; Lost?.Invoke("lost in test"); }
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;

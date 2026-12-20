@@ -1,0 +1,23 @@
+# Tier 13: the full Assembler ("builds new advanced Sections and Modules"), made in an Emergency Assembler (recipe 312).
+# 256 m3 as an item: the hold (349.8 m3) must be nearly empty to collect it. Where it stands is only known with the item aboard;
+# the two Emergency Assemblers stand above each other (levels 3 and 4) and can make way for it.
+version: 1
+id: ship-expansion-3
+title: "Ship expansion 3: the full Assembler"
+enter: []
+stock: []
+blueprints:
+  ship:
+    modules:
+      - { item: { name: Assembler, type_id: 98511 }, count: 1, online: true }
+      - { item: Cutting Laser, count: 2, online: true }
+      - { item: Cast Torch, count: 2, online: true }
+      - { item: { name: Section Repair Unit (SRU), type_id: 95316 }, count: 1, online: true }
+      - { item: Structural Brace, count: 1 }
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: module_fitted, item: { name: Assembler, type_id: 98511 }, count: 1, role: any }
+keep:
+  - { check: module_fitted, item: { name: Assembler, type_id: 98511 }, count: 1, role: any }
+  - { check: assembly, role: base }
+help: The full Assembler needs 12,500 plates, 200 Signal Wiring, 20 t of hard mineral, 150 Heating Elements, 18 Control Frames and 30 Girders, and 256 m3 free in the hold to collect it.

@@ -24,12 +24,15 @@ internal sealed record RunGraph(SafetySupervisor Supervisor, Orchestrator Orches
         await tribe.RefreshAsync(ct).ConfigureAwait(false);
         var scanner = new SurroundingsScanner(ctx.Client, time, ctx.Log, tribe, npcTypes);
         var pilot = new Pilot(ctx.Client, snaps, cfg, time, ctx.Log, places, scanner, tribe, npcTypes, board);
-        var production = new ProductionJob(ctx.Client, cfg, time, ship);
-        var mining = new MiningJob(ctx.Client, snaps, pilot, cfg, places, time, ship, ctx.Log, approvals.Contains, null, tribe, npcTypes, board);
+        var production = new ProductionJob(ctx.Client, cfg, time, ship) { DoesNotFitFile = Path.Combine(ctx.Paths.DataDir, "does-not-fit.json") };
+        var assets = HBRAK.Frontier.Automation.Recovery.FileAssetBook.At(Path.Combine(ctx.Paths.DataDir, "assets.json"));
+        var mining = new MiningJob(ctx.Client, snaps, pilot, cfg, places, time, ship, ctx.Log, approvals.Contains, null, tribe, npcTypes, board) { Waste = new WasteDump(ctx.Client, ctx.Facts, assets, feed.Info) };
         var supervisor = new SafetySupervisor(ctx.Client, ctx.Transport, cfg, time, ctx.Log, pilot, ctx.Lease, places, ship, snapshots: snaps, tribe: tribe, npcTypes: npcTypes) { Events = ctx.Events };
         var state = new FileSessionState(Path.Combine(ctx.Paths.DataDir, "state.json"), time);
-        var orchestrator = new Orchestrator(snaps, production, ship, supervisor, mining, pilot, null, [], scanner, places, new EmptyAssetBook(), state, cfg, feed, time, ctx.Log,
-            ctx.Client, ctx.Broker, approvals, ctx.ApprovedIds, dry, tribe, npcTypes) { Events = ctx.Events };
+        supervisor.CoolPlace = system => assets.Base(system)?.Position;
+        var found = new FoundBaseJob(ctx.Client, pilot, snaps, assets, time, Path.Combine(ctx.Paths.DataDir, "base-place.json"));
+        var orchestrator = new Orchestrator(snaps, production, ship, supervisor, mining, pilot, null, [found], scanner, places, assets, state, cfg, feed, time, ctx.Log,
+            ctx.Client, ctx.Broker, approvals, ctx.ApprovedIds, dry, tribe, npcTypes, ctx.Facts) { Events = ctx.Events };
         return new RunGraph(supervisor, orchestrator);
     }
 }

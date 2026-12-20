@@ -137,7 +137,14 @@ public sealed partial class Orchestrator
         if (vitals.Outcome == GhostOutcome.Ok && vitals.Result is { ValueKind: JsonValueKind.Object } v)
         {
             if (v.TryGetProperty("power_output", out var po) && po.ValueKind == JsonValueKind.Number && po.GetDouble() != 0) verified = false;
-            if (fuelBefore is double fb && v.TryGetProperty("fuel", out var fu) && fu.ValueKind == JsonValueKind.Number && Math.Abs(fu.GetDouble() - fb) > 0.05) verified = false;
+            if (fuelBefore is double fb && v.TryGetProperty("fuel", out var fu) && fu.ValueKind == JsonValueKind.Number && Math.Abs(fu.GetDouble() - fb) > 0.05)
+            {
+                // burnt between the snapshot and the switch (1.6 kg a minute with the D-Reactor, live 2026-12-20)? Only a fall between two reads with the power off counts
+                await Task.Delay(VerifyAfter, _time, ct).ConfigureAwait(false);
+                var later = await _client.ReadAsync("get_vitals", null, ct).ConfigureAwait(false);
+                verified &= later.Outcome == GhostOutcome.Ok && later.Result is { ValueKind: JsonValueKind.Object } l && l.TryGetProperty("fuel", out var f2) && f2.ValueKind == JsonValueKind.Number
+                    && Math.Abs(f2.GetDouble() - fu.GetDouble()) <= 0.05;
+            }
         }
         if (!verified) { _feed.Alert("rest-verify", "Main power was switched off, but the ship still burns fuel."); return false; }
         _resting = true;

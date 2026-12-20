@@ -1,0 +1,22 @@
+# Tier 17: twelve Cargo Blisters inside a Utility Section, on top of the six in the R0: +148 m3.
+version: 1
+id: ship-expansion-7
+title: "Ship expansion 7: twelve more Cargo Blisters"
+enter: []
+stock: []
+blueprints:
+  ship:
+    modules:
+      - { item: { name: Cargo Blister, type_id: 95315 }, count: 6, in: { name: Exclave General Section R0, type_id: 97304 } }
+      - { item: { name: Cargo Blister, type_id: 95315 }, count: 12, in: { name: Exclave Utility Section 01v11, type_id: 99409 } }
+      - { item: Cutting Laser, count: 2, online: true }
+      - { item: Cast Torch, count: 2, online: true }
+      - { item: { name: Section Repair Unit (SRU), type_id: 95316 }, count: 1, online: true }
+      - { item: Structural Brace, count: 1 }
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: module_fitted, item: { name: Cargo Blister, type_id: 95315 }, count: 18, role: any }
+keep:
+  - { check: module_fitted, item: { name: Cargo Blister, type_id: 95315 }, count: 18, role: any }
+  - { check: assembly, role: base }
+help: Each Cargo Blister needs 212 plates and 4,155 kg of Silica or Feldspar.

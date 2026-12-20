@@ -43,7 +43,7 @@ public interface IInterruptible { string Name { get; } IntentKind Kind { get; } 
 | tank fuel < reserve, `fuel_low` | Conserve, plus one alert "refuel or power down" | fuel >= reserve x 1.2 |
 | no event connection for 10 s, or `$overflow` | Hold | connected and one good poll |
 | 3 polls in a row failed | Hold | a good poll |
-| lease lost | Hold | user restarts |
+| lease lost | Hold | claimed again by itself every 5 s; refused while another program holds it, and not tried while the user flies |
 | `MaxSessionMinutes` reached | park, then Stopped | restart |
 | user stop | Stopped | restart |
 

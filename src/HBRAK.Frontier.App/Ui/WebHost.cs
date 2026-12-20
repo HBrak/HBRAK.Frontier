@@ -155,6 +155,9 @@ internal sealed class WebHost : IAsyncDisposable
         app.MapPost("/api/queue/{id}/retry", async (HttpContext c, string id) => await Json(c, await _session.RetryAsync(id)));
         app.MapPost("/api/skip", async c => await Json(c, await _session.SkipAsync()));
         app.MapPost("/api/stop", async c => await Json(c, await _session.StopAsync()));
+        app.MapGet("/api/bases", c => Json(c, ApiResult.Ok(_session.Bases())));
+        app.MapPost("/api/home/{number:int}", async (HttpContext c, int number) => await Json(c, await _session.SetHomeAsync(number)));
+        app.MapPost("/api/flee", async c => await Json(c, await _session.FleeAsync()));
         app.MapPost("/api/park", async c => await Json(c, await _session.ParkAsync()));
         app.MapPost("/api/takeover", async c => await Json(c, await _session.TakeOverAsync()));
         app.MapPost("/api/resume", async c => await Json(c, await _session.ResumeAsync()));

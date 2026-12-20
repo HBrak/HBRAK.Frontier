@@ -1,4 +1,5 @@
 using System.Globalization;
+using HBRAK.Frontier.Domain.Planning;
 using System.Text;
 
 namespace HBRAK.Frontier.Domain.Progression;
@@ -8,6 +9,50 @@ public static class TierEngine
     private static readonly TimeSpan LossConfirm = TimeSpan.FromSeconds(10);
     private const string ShipKey = "$ship:";
     private const string PowerOff = "main power is off";
+    private const double PartBatch = 300, BringBatch = 6;
+    public const string FoundBaseId = "base-found";
+    public const string VisitBaseId = "base-visit";
+
+    /// <summary>Why the ship should go to its base: the base still hangs on the ship, a module for it is aboard, or the hold is tight and the base is beside the ship. Null = no reason.</summary>
+    private static (string Why, int? Module)? VisitReason(TierConfig tier, WorldSnapshot w, IReadOnlyDictionary<int, double> wanted)
+    {
+        if (KnownBase(w) is not { Position: { } at } b || b.Aboard) return null;
+        if (b.Join) return ("Attach the base to the ship and keep it.", null);
+        // in batches: one trip and one merge for each of 20 Blisters would take all day
+        var bring = BaseWishes(tier, b).Where(m => m.Item.TypeId is int t && w.Cargo.Where(c => c.TypeId == t).Sum(c => c.Quantity) is > 0 and var aboard
+            && aboard >= Math.Min(BringBatch, m.Count - b.Modules.Count(x => x.TypeId == t))).Select(m => m.Item).FirstOrDefault();
+        if (w.Sections.Any(s => b.Sections.Any(x => x.SectionId == s.SectionId))) return ("Finish the work at the base and detach it again.", bring?.TypeId);
+        if (b.StrayAt is null && b.HandOver is { } give && w.Sections.FirstOrDefault(s => s.SectionId == give && !s.Root) is { } whole) return ($"Leave the {whole.TypeName} with all that is in it at the base.", null);
+        if (b.StrayAt is not null) return ("Bring the base back to its hidden place.", null);
+        if (bring is not null) return ($"Bring 1 x {bring.Name} to the base and fit it there.", bring.TypeId);
+        if (w.Ship.Position is not { } here) return null;
+        double away = Math.Sqrt(Math.Pow(here.X - at.X, 2) + Math.Pow(here.Y - at.Y, 2) + Math.Pow(here.Z - at.Z, 2));
+        double free = w.Containers.Where(c => !c.Dedicated).Sum(c => Math.Max(0, c.Free));
+        bool near = away < 100_000;
+        // also from afar: the next section needs the connector this one takes. One small module in it is moved out during the visit
+        if (w.Sections.FirstOrDefault(s => !s.Root && b.TakeOver.Contains(s.TypeId) && w.Modules.Count(m => m.Placement?.SectionId == s.SectionId) <= 1) is { } leave)
+            return ($"Leave the {leave.TypeName} at the base.", null);
+        // a visit costs minutes and what is in the base's tank: not again and again for a short job
+        if (near && w.TakenAt - b.SeenAt > TimeSpan.FromMinutes(2) && b.Modules.Any(m => m.Name == "Anchor" && !m.Online)) return ("Switch the base's Anchor on.", null);
+        if (near && b.WorkingSince is { } since && w.TakenAt > since + TimeSpan.FromMinutes(30) && w.TakenAt > (b.ReadyAt ?? since)) return ("See what the base has produced.", null);
+        var moves = Stores.Exchange(w.Cargo, b.Cargo, free, wanted);
+        double store = Stores.Volume(moves, true), room = BaseRoomM3(b);
+        if (near && moves.Any(m => !m.ToBase)) return ("Fetch parts and metal from the base.", null);
+        return Math.Min(store, room) >= (near ? 3 : 8) ? ("Store parts and metal in the base to make room in the hold.", null) : null;
+    }
+
+    /// <summary>Free room in the base, from its containers as last seen: 12.3 m3 each.</summary>
+    private static double BaseRoomM3(RememberedAssembly b) => Math.Max(0, 12.3 * b.Modules.Count(m => m.Name is "Cargo Container" or "Cargo Blister") - b.Cargo.Sum(c => c.Volume));
+
+    private static RememberedAssembly? KnownBase(WorldSnapshot w) =>
+        w.OtherAssemblies.Where(a => a.Role == "base" && a.SolarSystemId == w.Ship.SolarSystemId && a.Status != AssetStatus.Missing).OrderByDescending(a => a.Home).FirstOrDefault();
+
+    /// <summary>The "in" modules of the ship's blueprint that belong in a section of the base and are not there yet.</summary>
+    private static IEnumerable<ModuleWish> BaseWishes(TierConfig tier, RememberedAssembly b) =>
+        tier.Blueprints.Where(p => p.Role == "ship").SelectMany(p => p.Modules).Where(m => m.In is { TypeId: int s } && b.Sections.Any(x => x.TypeId == s)
+            && m.Item.TypeId is int t && !b.NoRoomFor.Contains(t) && b.Modules.Count(x => x.TypeId == t) < m.Count);
+    /// <summary>The app's own work, never a question for the user (2026-12-19: "what does it need from me").</summary>
+    public const string BaseNotFittedOut = "the base section is not fitted out yet";
     private const string LaterMilestone = "handled after milestone M7";
 
     public static TierResult Evaluate(TierInput input)
@@ -243,6 +288,8 @@ public static class TierEngine
         var now = new List<BuildNeed>();         // install, link, online, charge, sections: what the app can do with what is aboard
         var obtain = new List<BuildNeed>();      // new items to get: after the errands
         var later = new List<BuildNeed>();       // other assemblies
+        ItemRef? makeAtBase = null;              // a module whose parts are aboard, to be made by a machine in the base
+        ItemRef? buildAtBase = null;             // a section whose parts are aboard, to be attached to the base
 
         foreach (var bp in tier.Blueprints)
         {
@@ -259,16 +306,41 @@ public static class TierEngine
                 continue;
             }
 
+            bool earlierOpen = false;      // a section is small: its modules are made and fitted one after the other, in file order
             foreach (var wish in bp.Modules)
             {
                 int order = place++;
                 var item = wish.Item;
-                string slug = Slug(item.Name);
+                string slug = Slug(item.Name) + (wish.In is null ? "" : "-in-" + Slug(wish.In.Name));
+                var inside = wish.In is null ? null : w.Sections.Where(s => ConditionEvaluator.Matches(s.TypeName, s.TypeId, wish.In.Name, wish.In.TypeId)).ToList();
+                if (wish.In is not null && KnownBase(w) is { } home && home.Sections.Any(s => s.TypeId == wish.In.TypeId) && !w.Sections.Any(s => home.Sections.Any(x => x.SectionId == s.SectionId)))
+                {
+                    // it belongs in the base: made here, carried there by the visit. While the base hangs on the ship it is fitted like any other module
+                    if (BaseWishes(tier, home).Contains(wish))
+                    {
+                        double miss = wish.Count - home.Modules.Count(x => x.TypeId == item.TypeId) - w.Cargo.Where(x => x.TypeId == item.TypeId).Sum(x => x.Quantity);
+                        if (miss > 0 && wish.Parts.Count > 0)
+                        {
+                            bool ready = true;
+                            foreach (var (type, per) in wish.Parts)
+                            {
+                                goals.Add(new GoalConfig($"parts-{slug}-{type}", type.ToString(CultureInfo.InvariantCulture), StockMeasure.Cargo, per, per, 48));
+                                ready &= w.Cargo.Where(x => x.TypeId == type).Sum(x => x.Quantity) >= per - 1e-6;
+                            }
+                            if (ready) makeAtBase ??= item;
+                        }
+                        else if (miss > 0) goals.Add(new GoalConfig("build-" + slug, item.TypeId!.Value.ToString(CultureInfo.InvariantCulture), StockMeasure.Cargo, wish.Count, wish.Count, Math.Min(99, 50 + order)));
+                    }
+                    continue;
+                }
+                if (inside is { Count: 0 } || inside is not null && earlierOpen) continue;      // the section comes first
                 var nowList = new List<BuildNeed>();
                 var obtainList = new List<BuildNeed>();
                 bool known = ConditionEvaluator.NameKnown(w, item);
-                var fittedMods = w.Modules.Where(m => ConditionEvaluator.Matches(m.Name, m.TypeId, item.Name, item.TypeId)).ToList();
+                var fittedMods = w.Modules.Where(m => ConditionEvaluator.Matches(m.Name, m.TypeId, item.Name, item.TypeId)
+                    && (inside is null || inside.Any(s => s.SectionId == m.Placement?.SectionId))).ToList();
                 int f = fittedMods.Count;
+                if (inside is not null && f < wish.Count) earlierOpen = true;
                 double c = w.Cargo.Where(x => ConditionEvaluator.Matches(x.Name, x.TypeId, item.Name, item.TypeId)).Sum(x => x.Quantity);
                 int n = wish.Count;
 
@@ -314,7 +386,7 @@ public static class TierEngine
                 {
                     int count = (int)Math.Min(c, n - f);
                     nowList.Add(new BuildNeed($"ship-{slug}-install", bp.Role, NeedKind.InstallModule, item.Name, item.TypeId, count, null, null,
-                        $"Install {count} x {item.Name} from the cargo into the ship."));
+                        inside is null ? $"Install {count} x {item.Name} from the cargo into the ship." : $"Install {count} x {item.Name} from the cargo into the {wish.In!.Name}.") { InSectionType = inside?[0].TypeId });
                 }
                 if (wish.Online)
                 {
@@ -344,21 +416,46 @@ public static class TierEngine
             {
                 place++;
                 int have = w.Sections.Count(x => ConditionEvaluator.Matches(x.TypeName, x.TypeId, s.Item.Name, s.Item.TypeId));
+                // a section that became the base is not built again
+                have += w.OtherAssemblies.Sum(a => a.Sections.Count(x => w.Sections.All(o => o.SectionId != x.SectionId) && ConditionEvaluator.Matches(x.TypeName, x.TypeId, s.Item.Name, s.Item.TypeId)));
                 // what the section is made of becomes goals; the section itself waits for them
                 string? short_ = null;
-                if (have < s.Count && s.Item.TypeId is int st && w.Recipes.FirstOrDefault(r => r.Outputs.Any(o => o.TypeId == st)) is { } recipe)
-                    foreach (var inp in recipe.Inputs.Where(x => x.TypeId is not null))
+                var recipe = s.Item.TypeId is int st ? w.Recipes.FirstOrDefault(r => r.Outputs.Any(o => o.TypeId == st)) : null;
+                // the Assembler stands in the base: away from it the ship does not see the recipe (live 2026-12-20: it flew off without the parts)
+                if (have < s.Count && recipe is null && s.ForBase && s.Parts.Count == 0) short_ = "its recipe is not known away from the base";
+                var parts = recipe?.Inputs.Where(x => x.TypeId is not null).Select(x => (TypeId: x.TypeId!.Value, x.PerRun)).ToList() ?? s.Parts.Select(p => (TypeId: p.Key, PerRun: p.Value)).ToList();
+                if (have < s.Count && !w.Facilities.Any(f => recipe is not null && f.Job?.RecipeId == recipe.RecipeId))      // one in the making or waiting for delivery needs no parts
+                    foreach (var inp in parts)
                     {
                         double held = w.Cargo.Where(c => c.TypeId == inp.TypeId).Sum(c => c.Quantity);
-                        string part = inp.TypeId!.Value.ToString(CultureInfo.InvariantCulture);
-                        goals.Add(new GoalConfig($"section-{Slug(s.Item.Name)}-{part}", part, StockMeasure.Cargo, inp.PerRun, inp.PerRun, 48));
+                        string part = inp.TypeId.ToString(CultureInfo.InvariantCulture);
+                        // in batches: the planner finds no route for a thousand bulky parts at once (Girders, 2026-12-19)
+                        double step = inp.PerRun <= PartBatch || held >= inp.PerRun ? inp.PerRun : Math.Min(inp.PerRun, (Math.Floor(held / PartBatch) + 1) * PartBatch);
+                        goals.Add(new GoalConfig($"section-{Slug(s.Item.Name)}-{part}", part, StockMeasure.Cargo, step, step, 48));
                         if (held < inp.PerRun - 1e-6) short_ = "its parts are being made";
                     }
-                if (have < s.Count)
-                    now.Add(new BuildNeed($"ship-section-{Slug(s.Item.Name)}", bp.Role, NeedKind.AddSection, s.Item.Name, s.Item.TypeId, s.Count - have, null, short_,
+                if (have < s.Count && s.ForBase && short_ is null && KnownBase(w) is { Aboard: false }) buildAtBase ??= s.Item;
+                else if (have < s.Count)
+                    now.Add(new BuildNeed($"ship-section-{Slug(s.Item.Name)}", bp.Role, NeedKind.AddSection, s.Item.Name, s.Item.TypeId, s.Count - have, null, short_ ?? (s.ForBase ? "the base is part of the ship now" : null),
                         $"Add {s.Count - have} x section {s.Item.Name} ({have} of {s.Count} present)."));
             }
         }
+
+        // the base: its section is fitted out on the ship, then it is taken to its place and detached
+        if (tier.Blueprints.Any(b => b.Role == "base") && !w.OtherAssemblies.Any(a => a.Role == "base")
+            && tier.Blueprints.Where(b => b.Role == "ship").SelectMany(b => b.Modules).Select(m => m.In).FirstOrDefault(i => i is not null) is { TypeId: int baseType } shell
+            && w.Sections.Any(s => s.TypeId == baseType))
+        {
+            bool open = generator.Concat(now).Concat(obtain).Any(n => n.Kind is NeedKind.InstallModule or NeedKind.ObtainItem or NeedKind.AddSection);
+            now.Add(new BuildNeed(FoundBaseId, "base", NeedKind.FoundAssembly, shell.Name, baseType, 1, null, open ? BaseNotFittedOut : null,
+                "Take the base section to a hidden place and detach it there."));
+        }
+
+        var wanted = new Dictionary<int, double>();
+        foreach (var g in goals) if (int.TryParse(g.Item, NumberStyles.None, CultureInfo.InvariantCulture, out int gt)) wanted[gt] = Math.Max(wanted.GetValueOrDefault(gt), g.Target);
+        if (buildAtBase is not null) now.Add(new BuildNeed(VisitBaseId, "base", NeedKind.FoundAssembly, "Base", null, 1, null, null, $"Build the {buildAtBase.Name} onto the base.") { Wanted = wanted, BuildSection = buildAtBase.TypeId });
+        else if (makeAtBase is not null) now.Add(new BuildNeed(VisitBaseId, "base", NeedKind.FoundAssembly, "Base", makeAtBase.TypeId, 1, null, null, $"Make the {makeAtBase.Name} in the base and fit it there.") { Wanted = wanted, MakeThere = makeAtBase.TypeId });
+        else if (VisitReason(tier, w, wanted) is { } visit) now.Add(new BuildNeed(VisitBaseId, "base", NeedKind.FoundAssembly, "Base", visit.Module, 1, null, null, visit.Why) { Wanted = wanted });
 
         // errands, in file order; only the first is unblocked
         var errandNeeds = new List<BuildNeed>();

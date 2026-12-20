@@ -4,6 +4,7 @@ namespace HBRAK.Frontier.Ghost.Safety;
 public sealed class ControlLease : IControlLease
 {
     private static readonly TimeSpan RenewEvery = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan LoseAfter = TimeSpan.FromSeconds(50);
 
     private readonly IGhostTransport _transport;
@@ -28,6 +29,10 @@ public sealed class ControlLease : IControlLease
     public async Task<bool> ClaimAsync(CancellationToken ct)
     {
         var reply = await _transport.ControlAsync(ControlVerb.Claim, ControllerId, ct).ConfigureAwait(false);
+        // after a silence of the game the writer it names can be this very run: then a renewal takes it up again, and only the holder can renew
+        // (live 2026-12-19: the app refused itself for 20 minutes)
+        if (reply is { Outcome: GhostOutcome.GameRefused, Error.Code: "control_busy" })
+            reply = await _transport.ControlAsync(ControlVerb.Renew, ControllerId, ct).ConfigureAwait(false);
         if (reply.Outcome != GhostOutcome.Ok) return false;
         lock (_gate)
         {
@@ -48,8 +53,11 @@ public sealed class ControlLease : IControlLease
         try
         {
             using var _ = timer;
-            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
+            bool failed = false;
+            while (true)
             {
+                if (failed) await Task.Delay(RetryAfter, _time, ct).ConfigureAwait(false);      // no answer: again at once, the claim runs out
+                else if (!await timer.WaitForNextTickAsync(ct).ConfigureAwait(false)) return;
                 GhostReply? reply = null;
                 try
                 {
@@ -67,6 +75,7 @@ public sealed class ControlLease : IControlLease
                 if (reply is { Outcome: GhostOutcome.Ok })
                 {
                     lastOk = _time.GetUtcNow();
+                    failed = false;
                     continue;
                 }
                 if (reply is { Outcome: GhostOutcome.GameRefused or GhostOutcome.BadRequest or GhostOutcome.Denied })
@@ -74,6 +83,7 @@ public sealed class ControlLease : IControlLease
                     LoseLease($"renewal refused: {reply.Error?.Code}");
                     return;
                 }
+                failed = true;
                 if (_time.GetUtcNow() - lastOk >= LoseAfter)
                 {
                     LoseLease("no successful renewal for 50 s");

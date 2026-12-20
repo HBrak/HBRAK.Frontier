@@ -12,22 +12,26 @@ blueprints:
       - { item: { name: Section Repair Unit (SRU), type_id: 95316 }, count: 1, online: true }
       - { item: Cast Torch, count: 2, online: true }
       - { item: Structural Brace, count: 1 }
+      # what leaves with the base section; "in" = only there it counts. Made and fitted in this order, because the section is small: the printer fits in 3 places only. The Anchor does not fit at all.
+      - { item: { name: Hatch, type_id: 98838 }, count: 1, in: { name: Exclave General Root 04, type_id: 99225 } }
+      - { item: { name: Command Pod, type_id: 95323 }, count: 1, in: { name: Exclave General Root 04, type_id: 99225 } }     # recipe "Command Module"; links itself to the hatch; without both the base cannot be boarded
+      - { item: { name: Emergency Printer, type_id: 95302 }, count: 1, in: { name: Exclave General Root 04, type_id: 99225 } }
+      - { item: { name: Emergency Generator, type_id: 95318 }, count: 1, in: { name: Exclave General Root 04, type_id: 99225 } }
+      - { item: { name: Fuel Bay, type_id: 95324 }, count: 1, in: { name: Exclave General Root 04, type_id: 99225 } }
+      - { item: { name: Cargo Container, type_id: 99029 }, count: 2, in: { name: Exclave General Root 04, type_id: 99225 } }  # not a Cargo Hold: as an item it is 384 m3 and can never be collected into a 350 m3 hold
     sections:      # the shell of the base: a root section that can stand on its own, the cheapest one (135 t). It is fitted on the ship and detached at the hidden place
       - { item: { name: Exclave General Root 04, type_id: 99225 }, count: 1 }
-  base:
+  base:            # what stands at the hidden place; the same list as the "in" modules above
     modules:
-      - { item: { name: Anchor, type_id: 99419 }, count: 1 }
-      - { item: Command Pod, count: 1 }
-      - { item: Hatch, count: 1 }
-      - { item: Emergency Generator, count: 1, online: true }
-      - { item: Fuel Bay, count: 1 }
-      - { item: Cargo Hold, count: 1 }
-      - { item: Emergency Processor, count: 1, online: true }
-      - { item: Emergency Printer, count: 1, online: true }
-      - { item: { name: Emergency Assembler, type_id: 99663 }, count: 1, online: true }
+      - { item: { name: Hatch, type_id: 98838 }, count: 1 }
+      - { item: { name: Command Pod, type_id: 95323 }, count: 1 }
+      - { item: { name: Emergency Printer, type_id: 95302 }, count: 1 }
+      - { item: { name: Emergency Generator, type_id: 95318 }, count: 1 }
+      - { item: { name: Fuel Bay, type_id: 95324 }, count: 1 }
+      - { item: { name: Cargo Container, type_id: 99029 }, count: 2 }
 limits: { recipes: all, ores: all, places: all }
 milestone:
-  - { check: sections, item: { name: Exclave General Root 04, type_id: 99225 }, at_least: 1 }
+  - { check: sections, item: { name: Exclave General Root 04, type_id: 99225 }, at_least: 1, role: any }
   - { check: assembly, role: base, complete: true }
 keep:
   - { check: assembly, role: base }

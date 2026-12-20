@@ -48,13 +48,14 @@ public sealed partial class MiningJob : IMiningJob
     private const string RunKey = "mining.run";
     private const double ChunkReachM = 2500;       // reach of take
     private const double MaxSurfaceGapM = 2000;    // the ship stays within this of the rock
-    private const double ShadeBelowK = 450;    // 23: a site under about 450 K needs no shade
+    private const double ShadeBelowK = 468;    // up to here the hull settles under 482 K in full sunlight, 18 K below the damage (measured 2026-12-19)
     private static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(10);
     public const long NpcOwnerId = 500021;
     private const double RockGapM = 350;            // surface distance; chunks then float within reach of take
     private const double PlaceReachM = 50_000;      // nearer than this the rocks are in sight
     private const double DefaultChunkUnits = 12;
     private const double BeamSecondsMax = 20;
+    private const double HotBeamSecondsMax = 10;
     private const int MaxBeams = 40;
     private static readonly TimeSpan TickEvery = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
@@ -257,7 +258,7 @@ public sealed partial class MiningJob : IMiningJob
         if (npcs.Count > 0 && w?.Ship.Position is { } here)
             _places?.RecordThreatSpot(new ThreatSpot(w.Ship.SolarSystemId, here, npcs.Count, true, attacked || npcs.Any(x => x.Standing == NpcStanding.Dangerous), _time.GetUtcNow()));
         if (pilots > 0 && r.Order.PlaceId.Length > 0) _places?.MarkBusy(r.Order.PlaceId);
-        var why = npcUnsafe ? $"{npcs.Count} NPC ship(s) near" : pilots > 0 ? "a player who was aggressive before is near" : "no shade and the place is above 450 K";
+        var why = npcUnsafe ? $"{npcs.Count} NPC ship(s) near" : pilots > 0 ? "a player who was aggressive before is near" : $"no shade and the place is {ShadeBelowK:0} K or hotter";
         return Fail(r, JobOutcome.Blocked, "unsafe", $"unsafe {when}: {why}");
     }
 
@@ -343,8 +344,12 @@ public sealed partial class MiningJob : IMiningJob
         if (w?.Ship.Position is not { } here) return Fail(r, JobOutcome.Blocked, "read_failed", "the ship position is unknown");
         if (ResourceLocator.Distance(here, at) <= PlaceReachM) return true;
         var go = await _pilot.GoAsync(at, 5_000, r.TravelIntent, ct).ConfigureAwait(false);
+        if (go.Arrived && Waste is not null && await WorldAsync(ct).ConfigureAwait(false) is { } there) await Waste.RunAsync(there, r.Order.GoalId, ct).ConfigureAwait(false);
         return go.Arrived || Fail(r, JobOutcome.Blocked, go.Code, go.Message);
     }
+
+    /// <summary>Makes room before mining: by-products above the user's limits go overboard here.</summary>
+    public WasteDump? Waste { get; init; }
 
     /// <summary>
     /// Brings the ship to the rock when it is out of beam range. The shade step alone does not do that: at a cool site it answers "no shade needed" from anywhere.
@@ -555,6 +560,7 @@ public sealed partial class MiningJob : IMiningJob
         public Dictionary<long, int> BeamChunks { get; } = new();
         public HashSet<int> ChunkTypes { get; } = new();
         public bool BeamRan;
+        public bool HotOutside;
         public long SeenSeq = -1;
         public Dictionary<string, int> Failures { get; } = new();
         public int OtherRefusals;

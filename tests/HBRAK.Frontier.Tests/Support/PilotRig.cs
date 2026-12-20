@@ -23,6 +23,7 @@ public sealed class PilotRig : IDisposable
     public ListRunLog Log { get; } = new();
     public TempDir Dir { get; } = new();
     public HashSet<string> Approved { get; }
+    public Func<IApprovalBroker, GhostClient> ClientWith { get; }
     public GhostClient Client { get; }
     public AutomationConfig Config { get; }
     public SnapshotBuilder Builder { get; }
@@ -43,6 +44,7 @@ public sealed class PilotRig : IDisposable
         Approved = new HashSet<string>(approvedGoals);
         var options = new PolicyOptions(true, true, Approved) { Facts = Facts, RespawnWilderness = true };
         Client = new GhostClient(Ghost, new CommandPolicy(options), guard, Lease, gate ?? Gate, new StubBroker { Handler = _ => Task.FromResult(false) }, Log);
+        ClientWith = broker => new GhostClient(Ghost, new CommandPolicy(options), guard, Lease, gate ?? Gate, broker, Log);
         var cfg = TestWorld.Config();
         cfg = cfg with { Travel = cfg.Travel with { AllowCast = true, AllowHop = true, MaxLeapM = 200_000, HopAboveM = 100_000, MaxLocalFlightM = 15_000 } };
         Config = configure?.Invoke(cfg) ?? cfg;

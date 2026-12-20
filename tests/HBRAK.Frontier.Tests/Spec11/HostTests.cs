@@ -108,7 +108,7 @@ public class HostTests : IDisposable
         Assert.Contains("Power OFF", header);
         Assert.Contains("Jobs: none", header);
         Assert.Contains("In the starter area", header);
-        Assert.Matches(@"TIER 1 of 11: power-up", rig.Text);
+        Assert.Matches(@"TIER 1 of 21: power-up", rig.Text);
     }
 
     [Fact]
@@ -583,7 +583,7 @@ public class HostTests : IDisposable
     {
         var rig = Rig();
         Assert.Equal(0, await rig.Run(new[] { "tiers" }));
-        foreach (var id in new[] { "power-up", "get-moving", "leap", "leave-start", "ore-and-fuel", "more-room", "casting", "scout", "assembler", "base", "maintain" }) Assert.Contains(id, rig.Text);
+        foreach (var id in new[] { "power-up", "get-moving", "leap", "leave-start", "ore-and-fuel", "more-room", "casting", "scout", "assembler", "base", "ship-expansion-1", "ship-expansion-2", "ship-expansion-3", "ship-expansion-4", "ship-expansion-5", "ship-expansion-6", "ship-expansion-7", "base-2", "base-3", "relay", "maintain" }) Assert.Contains(id, rig.Text);
         Assert.Matches(@"(?i)milestone", rig.Text);
         Assert.Matches(@"(?i)keep", rig.Text);
         Assert.Matches(@"(?i)\b(true|false|unknown|yes|no)\b", rig.Text);

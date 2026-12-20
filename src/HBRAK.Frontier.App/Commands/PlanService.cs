@@ -32,7 +32,7 @@ public sealed class PlanService(HostContext ctx)
         _returnTo = tier.ReturnTo;
         _loss = tier.LossSince;
 
-        var result = Planner.Build(new PlannerInput(world, ctx.Config, tier.Goals, tier.Limits, _active, new Dictionary<(int, int, int), double>()));
+        var result = Planner.Build(new PlannerInput(world, ctx.Config, tier.Goals, tier.Limits, _active, new Dictionary<(int, int, int), double>()) { KnownOres = ResourceLocator.KnownOres(ctx.Places.All, world.Ship.SolarSystemId) });
         _active = result.ActiveGoals;
 
         var sources = new Dictionary<int, IReadOnlyList<SourceOption>>();

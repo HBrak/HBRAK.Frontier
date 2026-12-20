@@ -60,14 +60,14 @@ travel:
 safety:
   fuel_reserve_kg: 100
   fuel_reserve_minutes: 60
-  refuel_below_kg: 300
+  refuel_below_kg: 1000         # well above the guard's reserve (an hour at the present burn, over 300 kg when flying), so the tank is filled before it warns
   min_hull_fraction: 0.7
   min_capacitor_fraction: 0.35
   max_session_minutes: 240
   auto_retreat: true           # leap away when attacked or targeted; T takes over at any time
   take_over_seconds: 0         # C6: was 10. Wait before the escape; each second under fire costs about 1 % hull and 25 K
-  heat_limit_k: 470            # C6: go to shade at this hull temperature ...
-  heat_resume_k: 400           # C6: ... and work again below this one
+  heat_limit_k: 470            # leave at this hull temperature. Damage starts at 500 K. The ship without its factory Section (2026-12-20) went from 112 to 465 K in 95 s and on to 537 K at 465 K outside: the way out needs about a minute
+  heat_resume_k: 450           # work again below this one
   threat_clearance_m: 50000    # C6: distance kept from places where the ship was attacked
 
 approvals:

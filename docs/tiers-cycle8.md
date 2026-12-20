@@ -15,7 +15,17 @@ Written for the Wilderness start; what differs for the Creche is in the last col
 | 8 | `08-scout` | hop from cluster to cluster; find the Assembler's ores and a quiet site | three sources known and `quiet_site` | `module_fitted` Cast Torch, role any | - |
 | 9 | `09-assembler` | the Assembler, then a second Cutting Laser | `facility` Assembler | `module_fitted` Assembler, role any | - |
 | 10 | `10-base` | the anchored base at the quiet site (21) | `assembly` base complete | `assembly` base | - |
-| 11 | `11-maintain` | upkeep | none | `assembly` base | - |
+| 11 | `11-ship-expansion-1` | second Emergency Assembler (the first is blocked) | 2 fitted | `assembly` base | - |
+| 12 | `12-ship-expansion-2` | a second Utility Section on the ship | 2 on the ship | the same | - |
+| 13 | `13-ship-expansion-3` | the full Assembler | 1 fitted | `assembly` base | - |
+| 14 | `14-ship-expansion-4` | six Cargo Blisters in the R0 | 6 fitted | the same | - |
+| 15 | `15-ship-expansion-5` | the Matter Processor | 1 fitted | the same | - |
+| 16 | `16-ship-expansion-6` | the D-Reactor (18 MW) | 1 fitted | the same | - |
+| 17 | `17-ship-expansion-7` | twelve more Cargo Blisters | 18 fitted | the same | - |
+| 18 | `18-base-2` | a Utility Section 01v10 on the base | section present | the same | - |
+| 19 | `19-base-3` | 20 Cargo Blisters in it | 38 fitted in all | the same | - |
+| 20 | `20-relay` | the Network Relay in the base: the ship brings the parts, the base makes it; sells the C-Lens, buys Feral Data (wallet steps: user only) | `module_fitted` Network Relay, Transmitter | `assembly` base | - |
+| 21 | `21-maintain` | upkeep | none | `assembly` base | - |
 
 A tier is left when its milestone holds **and** none of its errands is still open (17).
 
@@ -79,7 +89,7 @@ blueprints: { ship: { modules: [ { item: Assembler, count: 1, online: true }, { 
 milestone: [ { check: facility, item: Assembler } ]
 keep: [ { check: module_fitted, item: Assembler, role: any } ]
 # 10-base: as 07-base today, without the Anchor's price: the Anchor fitted in tier 5 is used
-# 11-maintain: as 08-maintain today
+# 21-maintain: as 08-maintain today
 ```
 A module in a ship blueprint without `online: true` is left as it is, except the Anchor, which is kept **off** (19).
 If the dock has no Shield, it is printed (342: 970 plates, 16 Sensor Proof Mass, 5 kg Brine). The Anchor can only be made in an Assembler (345, 1,000 kg C-Salt): without it tier 5 goes on, and tier 10 asks for it.

@@ -219,7 +219,7 @@ internal sealed class RunSession : ISession, Discord.IChatShip
         ctx.Choices.Add(_web);
         _ctxEvents = ctx.Events.Subscribe(OnEvent);
         _discord = Discord.DiscordHost.Start(_env, ctx, false,
-            new Discord.DiscordCommands(() => _ = TakeOverAsync(), async () => { await StopAsync().ConfigureAwait(false); }, () => _ = ParkAsync(), () => _ = ResumeAsync()), ctx.Events, ctx.Choices);
+            new Discord.DiscordCommands(() => _ = TakeOverAsync(), async () => { await StopAsync().ConfigureAwait(false); }, () => _ = ParkAsync(), () => _ = ResumeAsync()) { Flee = () => _ = FleeAsync() }, ctx.Events, ctx.Choices);
         (_discord as Discord.DiscordService)?.Listen(new Discord.ChatCommands(this, _time));
         _ctx = ctx;
         _ = Task.Run(() => LearnSitesAsync(ct), CancellationToken.None);
@@ -347,6 +347,7 @@ internal sealed class RunSession : ISession, Discord.IChatShip
             case ShipRecovered r: _log.Add("good", r.Text); break;
             case TribeMemberHostile t: _log.Add("warn", Text.Clean(t.Name, 60) + " attacked you."); break;
             case SearchFinished s: _log.Add(s.Found ? "good" : "warn", s.Found ? "Found " + Text.Clean(s.What, 60) + "." : "The search for " + Text.Clean(s.What, 60) + " ended" + (s.Detail is null ? "." : ": " + Text.Clean(s.Detail, 120))); break;
+            case Activity a: _log.Add("info", a.Text); break;
             case BaseEvent b: _log.Add("info", b.Text); break;
             case ProblemOpened p: _problem = p.Text; UpdateNotice(); break;
             case ProblemClosed: _problem = null; UpdateNotice(); break;
@@ -503,6 +504,26 @@ internal sealed class RunSession : ISession, Discord.IChatShip
         try { r.Cts.Cancel(); } catch (ObjectDisposedException) { }   // it ended by itself in the meantime
         try { await r.Task.WaitAsync(TimeSpan.FromSeconds(20)).ConfigureAwait(false); } catch (Exception) { }
         return ApiResult.Ok();
+    }
+
+    private HBRAK.Frontier.Automation.Recovery.FileAssetBook Assets => HBRAK.Frontier.Automation.Recovery.FileAssetBook.At(Path.Combine(_paths.DataDir, "assets.json"));
+
+    public JsonArray Bases() => new(Assets.Bases.Select((b, i) => (JsonNode)new JsonObject { ["number"] = i + 1, ["system"] = b.SolarSystemId, ["home"] = b.Home, ["missing"] = b.Status == AssetStatus.Missing }).ToArray());
+
+    public Task<ApiResult> SetHomeAsync(int number)
+    {
+        var all = Assets.Bases;
+        if (number < 1 || number > all.Count || !Assets.SetHome(all[number - 1].ShipItemId)) return Task.FromResult(ApiResult.Bad("There is no such base."));
+        _log.Add("info", $"Base {number} is home now.");
+        return Task.FromResult(ApiResult.Ok());
+    }
+
+    public Task<ApiResult> FleeAsync()
+    {
+        if (_run is not { } r) return Task.FromResult(ApiResult.Bad("Nothing is running."));
+        if (!r.Sup.Flee()) return Task.FromResult(ApiResult.Bad("The ship is already fleeing, or it has no pilot."));
+        _log.Add("warn", "Flee: leaping away at once, then casting to another place.");
+        return Task.FromResult(ApiResult.Ok());
     }
 
     public Task<ApiResult> ParkAsync()

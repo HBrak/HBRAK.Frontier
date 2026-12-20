@@ -149,6 +149,13 @@ function render(s) {
 // ---- controls
 $('auto').onclick = () => call('POST', 'auto', { on: !state?.mode.auto });
 $('stop').onclick = () => call('POST', 'stop');
+$('flee').onclick = () => call('POST', 'flee');
+$('gobase').onclick = async () => {
+  const r = await call('POST', 'queue', { kind: 'home' });
+  if (!r.ok) return;
+  if (r.data.id) await call('POST', `queue/${encodeURIComponent(r.data.id)}/move`, { to: 0 });
+  if ((await call('POST', 'queue/run')).ok) message('Going to the base.');
+};
 $('park').onclick = () => call('POST', 'park');
 $('takeover').onclick = () => call('POST', state?.mode.takeOver ? 'resume' : 'takeover');
 $('skip').onclick = () => call('POST', 'skip');
@@ -198,6 +205,21 @@ $('add').onsubmit = async e => {
   const r = await call('POST', 'queue', job);
   if (r.ok) { message('Added to the queue.'); $('amount').value = ''; }
 };
+
+// ---- bases: the first is home until you choose another
+async function loadBases() {
+  if (demo) return;
+  const all = await fetch('/api/bases').then(r => r.json()).catch(() => null);
+  if (!Array.isArray(all)) return;
+  $('basesCard').hidden = !all.length;
+  $('bases').replaceChildren(...all.map(b => {
+    const li = el('li');
+    li.append(el('span', '', `Base ${b.number}${b.home ? ' (home)' : ''}`), el('span', 'sub', b.missing ? 'not found any more' : `system ${b.system}`));
+    if (!b.home) { const x = el('button', '', 'Make home'); x.onclick = async () => { if ((await call('POST', `home/${b.number}`)).ok) loadBases(); }; li.append(x); }
+    return li;
+  }));
+}
+loadBases(); setInterval(loadBases, 60000);
 
 // ---- live state
 if (demo) fetch('demo.json').then(r => r.json()).then(render);

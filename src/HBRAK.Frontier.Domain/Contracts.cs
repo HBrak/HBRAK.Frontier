@@ -23,7 +23,25 @@ public enum AssetStatus { Confirmed, Unverified, Missing }                      
 // An assembly the user is not aboard (for example the base), as last seen while aboard. Role: "ship", "base", ... Kept in data/assets.json (22).
 public sealed record RememberedAssembly(string Role, long ShipItemId, int SolarSystemId, Vec3? Position, IReadOnlyList<ModuleState> Modules, IReadOnlyList<SectionState> Sections,
     IReadOnlyList<CargoStack> Cargo, DateTimeOffset SeenAt)
-{ public AssetStatus Status { get; init; } = AssetStatus.Unverified; public DateTimeOffset? VerifiedAt { get; init; } }                // C1
+{ public AssetStatus Status { get; init; } = AssetStatus.Unverified; public DateTimeOffset? VerifiedAt { get; init; }
+  /// <summary>The base the app works from: the first one, until the user chooses another.</summary>
+  public bool Home { get; init; }
+  /// <summary>Module types that found no place in it: not carried there again.</summary>
+  public IReadOnlyList<int> NoRoomFor { get; init; } = [];
+  /// <summary>Section types the next visit leaves at the base, with the user's yes: one try for each.</summary>
+  public IReadOnlyList<int> TakeOver { get; init; } = [];
+  /// <summary>Where it stands when it was carried off its place (2026-12-19: a cast takes along what is right beside the ship); null = at its place.</summary>
+  public Vec3? StrayAt { get; init; }
+  /// <summary>The user wants it on the ship for good (2026-12-19): the next visit attaches it and leaves it there.</summary>
+  public bool Join { get; init; }
+  /// <summary>It is part of the ship now: only its hidden place is still used, as the home to rest at. Its sections and modules are the ship's.</summary>
+  public bool Aboard { get; init; }
+  /// <summary>Since when a job runs in the base's own printer; null = none.</summary>
+  public DateTimeOffset? WorkingSince { get; init; }
+  /// <summary>When the last job left running there is done; null = not known.</summary>
+  public DateTimeOffset? ReadyAt { get; init; }
+  /// <summary>One section of the ship that goes to the base with all that is in it, and the ship's Anchor with it (user, 2026-12-20); null = none.</summary>
+  public long? HandOver { get; init; } }                // C1
 public sealed record ThreatSpot(int SolarSystemId, Vec3 Position, int Ships, bool Npc, bool Attacked, DateTimeOffset LastSeen);       // C1: no names, no ids
 public sealed record FacilityJob(long? JobId, int? RecipeId, FacilityJobState State, double? Runs, double? RunsDone, double? SecondsLeft);
 public sealed record Facility(long ModuleId, string Name, bool Online, FacilityJob? Job);
@@ -67,8 +85,11 @@ public sealed record DiscordConfig(bool Enabled, string? QuietHours);
 // ---- Tiers and blueprints (spec 17) ----
 public sealed record TierCondition(string Check, IReadOnlyDictionary<string, string> Args);
 public sealed record ItemRef(string Name, int? TypeId);
-public sealed record ModuleWish(ItemRef Item, int Count, IReadOnlyList<ItemRef> LinkTo, bool Online, string? Charge /* item name, "any" or null */);
-public sealed record SectionWish(ItemRef Item, int Count);
+public sealed record ModuleWish(ItemRef Item, int Count, IReadOnlyList<ItemRef> LinkTo, bool Online, string? Charge /* item name, "any" or null */)
+{ public ItemRef? In { get; init; }   // only modules in a section of this type count, and it is fitted there
+  /// <summary>Type -> count: what a machine in the base makes it from. Not empty = the ship brings the parts, the base makes and fits it.</summary>
+  public IReadOnlyDictionary<int, double> Parts { get; init; } = new Dictionary<int, double>(); }
+public sealed record SectionWish(ItemRef Item, int Count) { public bool ForBase { get; init; } /* type -> count, for a recipe that only a machine in the base knows */ public IReadOnlyDictionary<int, double> Parts { get; init; } = new Dictionary<int, double>(); }   // ForBase: attached to the base, not to the ship (user, 2026-12-20)
 public sealed record Blueprint(string Role /* which assembly: "ship", "base" */, IReadOnlyList<ModuleWish> Modules, IReadOnlyList<SectionWish> Sections);
 public sealed record TierLimits(IReadOnlySet<string>? Recipes, IReadOnlySet<string>? Ores, IReadOnlySet<string>? Places);   // null = no limit
 public sealed record TierConfig(string Id, string Title, IReadOnlyList<TierCondition> Enter, IReadOnlyList<GoalConfig> Stock, IReadOnlyList<Blueprint> Blueprints, TierLimits Limits,
@@ -77,7 +98,7 @@ public sealed record TierConfig(string Id, string Title, IReadOnlyList<TierCondi
 public sealed record ErrandWish(string Name, IReadOnlyDictionary<string, string> Args, IReadOnlyList<TierCondition> DoneWhen, bool Optional);   // C1: a one-off trip (17)
 public enum Truth { False, True, Unknown }
 public enum NeedKind { ObtainItem, InstallModule, LinkModule, BringOnline, LoadCharge, AddSection, FoundAssembly, UserAction, Errand /* C1 */ }
-public sealed record BuildNeed(string Id, string Role, NeedKind Kind, string ItemName, int? TypeId, int Count, long? TargetId, string? Blocker, string Explanation) { public ErrandWish? Errand { get; init; } }   // C1
+public sealed record BuildNeed(string Id, string Role, NeedKind Kind, string ItemName, int? TypeId, int Count, long? TargetId, string? Blocker, string Explanation) { public ErrandWish? Errand { get; init; } public int? InSectionType { get; init; } public int? BuildSection { get; init; } /* a module type a machine in the base makes during the visit */ public int? MakeThere { get; init; } public IReadOnlyDictionary<int, double>? Wanted { get; init; } }   // C1
 public sealed record ConditionResult(TierCondition Condition, Truth Truth, string Detail);
 public sealed record UserRequest(string Key, string Action, IReadOnlyList<TierCondition> DoneWhen);
 

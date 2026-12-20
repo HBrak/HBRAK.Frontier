@@ -36,6 +36,21 @@ public class PlayerWatchTests
         Assert.Equal(0, Count(r, "activate_module"));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]       // also while the user flies
+    public async Task The_panic_button_leaps_at_once_though_nobody_targets_the_ship(bool takenOver)
+    {
+        var (r, _) = await Near(39_000, 30);
+        using var __ = r;
+        Assert.False(r.Ghost.World.LeapActive);
+        if (takenOver) { r.Sup.TakeOver(); await r.Advance(2); }
+        Assert.True(r.Sup.Flee());
+        await r.AdvanceUntil(() => r.Ghost.World.LeapActive, 3, 0.1);
+        Assert.True(r.Ghost.World.LeapActive);
+        Assert.False(r.Sup.Flee());      // a second press does not start it again
+    }
+
     [Fact]
     public async Task While_a_player_is_near_the_ships_are_read_every_second()
     {

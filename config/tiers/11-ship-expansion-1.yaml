@@ -1,0 +1,24 @@
+# Tier 11: grow (user, 2026-12-19). The first Emergency Assembler was blocked by a finished Cargo Hold until the user had it jettisoned.
+# Never print a Cargo Hold (384 m3) again before one container is bigger than that. The second Assembler found a place neither on the ship nor in Root 04:
+# Section R0 turned out small (15 free cells, no 4 x 4). The place is in the Utility Section, level 3, since the Anchor lies on its side (2026-12-19).
+# R0 has five free connectors: it is the hub the ship grows from (user, 2026-12-19).
+version: 1
+id: ship-expansion-1
+title: "Ship expansion 1: second Emergency Assembler"
+enter: []
+stock: []
+blueprints:
+  ship:
+    modules:
+      - { item: { name: Emergency Assembler, type_id: 99663 }, count: 2, online: true }
+      - { item: Cutting Laser, count: 2, online: true }
+      - { item: Cast Torch, count: 2, online: true }
+      - { item: { name: Section Repair Unit (SRU), type_id: 95316 }, count: 1, online: true }
+      - { item: Structural Brace, count: 1 }
+limits: { recipes: all, ores: all, places: all }
+milestone:
+  - { check: module_fitted, item: { name: Emergency Assembler, type_id: 99663 }, count: 2, role: any }
+keep:     # also the count: at a start the app goes to the last tier whose keep checks hold
+  - { check: module_fitted, item: { name: Emergency Assembler, type_id: 99663 }, count: 2, role: any }
+  - { check: assembly, role: base }
+help: The second Emergency Assembler waits for a free 4 x 4 place.
