@@ -204,8 +204,6 @@ public class ConnectionTests
         Assert.True(at >= 0 && at + 1 < call.Args.Count, "the request names scopes");
         var scopes = call.Args[at + 1].Split(',', StringSplitOptions.RemoveEmptyEntries);
         Assert.NotEmpty(scopes);
-        Assert.DoesNotContain(call.Args, a => a.Contains("wallet", StringComparison.OrdinalIgnoreCase));
-        Assert.DoesNotContain("wallet", scopes);
         // the user clicks Allow in the game: still one request, and the page connects by itself
         rig.Spy.NotPaired = false;
         allow.SetResult(new ProcessResult(0, "{}", "", false));

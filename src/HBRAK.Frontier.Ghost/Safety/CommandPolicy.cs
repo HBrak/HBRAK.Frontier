@@ -50,6 +50,8 @@ public sealed class CommandPolicy
     public PolicyDecision Decide(CatalogCommand c, JsonObject args, CommandIntent intent)
     {
         var name = c.Name;
+        if (name == "buy_lenses" || name == "exchange_currency" && args["to"]?.ToString() == "eve")
+            return intent.Kind == IntentKind.User ? Ask($"{name} spends from your wallet") : Deny($"{name} is only for a purchase you approve");
         if (c.Scope == "wallet" || NeverAllowed.Contains(name))
             return Deny($"{name} is never allowed (wallet scope, signing or changes the game from an observe scope)");
         if (c.Effect == "read")

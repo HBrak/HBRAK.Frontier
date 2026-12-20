@@ -37,12 +37,14 @@ public sealed partial class Pilot
 
     /// <summary>How many of the nearest cast targets are asked for their temperature.</summary>
     public const int CoolSitesAsked = 25;
+    /// <summary>For the search every site of the system: the cold outer belt was beyond the nearest 25 and never looked at, and the ship stood idle (live 2026-12-20).</summary>
+    public const int ScoutSitesAsked = 100;
 
     public int HopsLanded { get; private set; }
     public int SiteCastsLanded { get; private set; }
 
     public async Task<IReadOnlyList<ScoutSite>> FindScoutSitesAsync(CancellationToken ct) =>
-        (await NaturalSitesAsync(1e9, CoolSitesAsked, ct).ConfigureAwait(false)).Where(s => s.Site.Kelvin < 450).Select(s => s.Site).ToList();
+        (await NaturalSitesAsync(1e9, ScoutSitesAsked, ct).ConfigureAwait(false)).Where(s => s.Site.Kelvin < 450).Select(s => s.Site).ToList();
 
     public async Task<IReadOnlyList<long>> FindCoolSitesAsync(CancellationToken ct)
     {

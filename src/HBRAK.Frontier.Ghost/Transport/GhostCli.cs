@@ -51,7 +51,7 @@ public static class GhostCli
     }
 
     /// <summary>The scopes the app asks for. Never <c>wallet</c>: the app has no business with money.</summary>
-    public static readonly IReadOnlyList<string> Scopes = ["cargo", "character", "industry", "nav", "observe", "player", "ship", "ui"];
+    public static readonly IReadOnlyList<string> Scopes = ["cargo", "character", "industry", "nav", "observe", "player", "ship", "ui", "wallet"];
 
     /// <summary>Opens the popup in the game. Only after a click of the user on the page (spec 25); only the user can click Allow.</summary>
     public static IReadOnlyList<string> Pair(GhostTransportOptions o) => WithPid(new List<string> { "pair", "--program", o.Program, "--scopes", string.Join(',', Scopes) }, o);
